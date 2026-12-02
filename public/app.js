@@ -637,12 +637,19 @@ function drawRaid(t) {
       heart(c, x, y - 220 * (1 - k) - 10, 3, '#ff4f8a'); heart(c, x, y - 220 * (1 - k) - 10, 1.5, '#ffd2e0'); }
     else { c.fillStyle = `rgba(255,120,180,${(8 + tt) / 8})`; c.beginPath(); c.arc(x, y, 30 + -tt * 2, 0, 7); c.fill(); }
   }
-  // laser
-  if (st.l) { const [x0, x1, warn, k, dur] = st.l, ex = bx - 8, ey = by - 105;
-    if (warn > 0) { c.strokeStyle = `rgba(255,40,60,${0.3 + 0.3 * Math.sin(t / 50)})`; c.setLineDash([6, 6]); c.lineWidth = 2; c.beginPath(); c.moveTo(x0, 270); c.lineTo(x1, 270); c.stroke(); c.setLineDash([]);
-      c.fillStyle = '#ff3050'; c.font = '14px Galmuri11, monospace'; c.fillText(x1 > x0 ? '▶▶' : '◀◀', x0 + (x1 > x0 ? 0 : -24), 262); }
+  // laser: telegraph the whole dodgeable band, then a vertical beam whose width is the hitbox
+  if (st.l) { const [x0, x1, warn, k, dur, half] = st.l, hw = half || (RD.cfg && RD.cfg.LASER_HALF) || 12, ex = bx - 8, ey = by - 105;
+    const lo = Math.min(x0, x1) - hw, hi = Math.max(x0, x1) + hw, mid = (lo + hi) / 2;
+    c.fillStyle = warn > 0 ? `rgba(255,40,60,${0.14 + 0.10 * Math.sin(t / 50)})` : 'rgba(255,40,60,0.07)';
+    c.fillRect(lo, 198, hi - lo, 102);
+    if (warn > 0) { c.strokeStyle = `rgba(255,40,60,${0.5 + 0.35 * Math.sin(t / 50)})`; c.setLineDash([6, 6]); c.lineWidth = 2;
+      c.strokeRect(lo + 1, 200, hi - lo - 2, 98); c.beginPath(); c.moveTo(x0, 198); c.lineTo(x0, 300); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#ff3050'; c.font = '14px Galmuri11, monospace'; c.textAlign = 'center';
+      c.fillText(x1 > x0 ? '▶▶' : '◀◀', mid, 226); c.font = '10px Galmuri11, monospace'; c.fillText('피해요!', mid, 242); c.textAlign = 'left'; }
     else { const sx = x0 + (x1 - x0) * Math.min(1, (k + (now - RD.tAt) / 33) / dur);
-      for (const [w, col] of [[14, 'rgba(255,40,60,.5)'], [6, '#ff3050'], [2, '#fff']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(ex, ey); c.lineTo(sx, 300); c.moveTo(ex + 16, ey); c.lineTo(sx + 6, 300); c.stroke(); } } }
+      for (const [w, col] of [[hw * 2 + 8, 'rgba(255,40,60,.35)'], [hw * 2, 'rgba(255,48,80,.75)'], [6, '#ff3050'], [2, '#fff']]) {
+        c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(sx, 40); c.lineTo(sx, 300); c.stroke(); }
+      c.strokeStyle = 'rgba(255,80,100,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(ex, ey); c.lineTo(sx, 198); c.moveTo(ex + 16, ey); c.lineTo(sx, 198); c.stroke(); } }
   // players (sorted by y)
   const dt = (now - RD.tAt) / 33;
   const ents = st.p.map(([sid, x, y, hp, alive, sk, inv, mhp]) => {
