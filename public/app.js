@@ -16,8 +16,15 @@ function loadSave(ident) {
   G.migrate(p); p.id = ident.playerId; p.nickname = ident.nickname; return p;
 }
 function validSave(p) { return p && typeof p === 'object' && p.pet && p.pet.stats && typeof p.pet.stage === 'string' && Number.isFinite(p.coins); }
+// v2.0 H4: one-shot clips on the home screen (hatch / evolve on a stage change, eat / happy after care)
+let h4Clip = null; // { clip | action, t0, until }
+function h4Play(o) { const ms = window.H4R ? H4R.clipMs(S.pet.stage, o.clip || o.action) : 0; if (ms) h4Clip = { ...o, t0: performance.now(), until: performance.now() + ms }; }
+const EVOLVE = { 'egg>baby': 'hatch', 'baby>child': 'evolve_child', 'child>adult': 'evolve_adult' };
 function tickSim() { if (!S) return; G.update(S, Date.now());
-  if (prevStage === 'egg' && S.pet.stage === 'baby') toast('알이 깨어났어요! 누구일까? 🎉'); prevStage = S.pet.stage; save(); }
+  if (prevStage === 'egg' && S.pet.stage === 'baby') toast('알이 깨어났어요! 누구일까? 🎉');
+  if (prevStage === 'child' && S.pet.stage === 'adult') toast('어른이 됐어요! 이제 액세서리가 보여요 ✨');
+  const ev = EVOLVE[prevStage + '>' + S.pet.stage]; if (ev) h4Play({ clip: ev });
+  prevStage = S.pet.stage; save(); }
 function sendSnap() { if (S && socket && socket.connected) socket.emit('snap', G.snapOf(S)); }
 // backup code = "TG1." + base64(UTF-8 JSON of the save)
 const encodeSave = p => 'TG1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p))));
@@ -115,7 +122,7 @@ function drawCare(ctx, u, c) {
     const food = c.item === 'snack' ? 'cookie' : c.item === 'meal' ? 'bento' : 'rice';
     const bob = Math.sin(u * Math.PI * 4) * 10;
     const sc = u < 0.8 ? 5 : Math.max(0, 5 * (1 - (u - 0.8) / 0.2));
-    if (sc > 0.5) drawGrid(ctx, CARE_PX[food], 188, 108 + bob, sc, CARE_PAL);
+    if (sc > 0.5 && !window.H4R) drawGrid(ctx, CARE_PX[food], 188, 108 + bob, sc, CARE_PAL);
     ctx.globalAlpha = 1; careTag(ctx, '냠냠!', u);
   } else if (c.kind === 'play') {
     const b = (u * 2) % 1, x = 150 + u * 150, y = 196 - Math.sin(b * Math.PI) * 78;
@@ -132,9 +139,9 @@ function drawCare(ctx, u, c) {
     careTag(ctx, '뽀득뽀득!', u);
   } else if (c.kind === 'sleep') {
     const bw = S && S.pet.stage === 'baby' ? 78 : 110, h = 16 + u * 58;
-    ctx.fillStyle = '#8eb4e8'; ctx.fillRect(240 - bw / 2, 238 - h, bw, h);
+    if (!window.H4R) { ctx.fillStyle = '#8eb4e8'; ctx.fillRect(240 - bw / 2, 238 - h, bw, h);
     ctx.fillStyle = '#f7d7e4'; for (let y = 238 - h; y < 236; y += 8) ctx.fillRect(240 - bw / 2, y, bw, 3);
-    ctx.strokeStyle = '#1d2557'; ctx.lineWidth = 2; ctx.strokeRect(240 - bw / 2, 238 - h, bw, h);
+    ctx.strokeStyle = '#1d2557'; ctx.lineWidth = 2; ctx.strokeRect(240 - bw / 2, 238 - h, bw, h); }
     ctx.globalAlpha = Math.min(1, u * 2); drawGrid(ctx, CARE_PX.moon, 36, 28, 3, CARE_PAL);
     for (let i = 0; i < 3; i++) { const k = (u + i * 0.2) % 1; ctx.globalAlpha = 1 - k; drawGrid(ctx, CARE_PX.zzz, 300 + i * 18, 150 - k * 80, 2 + i, CARE_PAL); }
     ctx.globalAlpha = 1; careTag(ctx, '쿨쿨...', u);
@@ -142,7 +149,7 @@ function drawCare(ctx, u, c) {
     ctx.globalAlpha = Math.min(1, u * 2); drawGrid(ctx, CARE_PX.sun, 46, 24, 3, CARE_PAL);
     ctx.globalAlpha = 1 - Math.max(0, u - 0.3) / 0.7;
     const bw = S && S.pet.stage === 'baby' ? 78 : 110, h = 70 * (1 - u);
-    if (h > 4) { ctx.fillStyle = '#8eb4e8'; ctx.fillRect(240 - bw / 2, 238 - h, bw, h); }
+    if (h > 4 && !window.H4R) { ctx.fillStyle = '#8eb4e8'; ctx.fillRect(240 - bw / 2, 238 - h, bw, h); }
     ctx.globalAlpha = 1; careTag(ctx, '일어났어!', u);
   }
   ctx.restore();
@@ -152,10 +159,12 @@ function drawRoom(t) {
   const u = care ? (t - care.t0) / CARE_MS : -1;
   if (care && u >= 1) care = null;
   const live = care && u >= 0 && u < 1 ? u : -1;
-  const [dx, dy] = careNudge(live, care && care.kind);
+  const [dx, dy] = window.H4R ? [0, 0] : careNudge(live, care && care.kind);
   if (S) {
-    const look = { ...S.pet, hair: S.hair, outfit: S.outfit, acc: S.acc };
-    drawPet(rctx, 240 + dx, 238 + dy, S.pet.stage === 'egg' ? 120 : S.pet.stage === 'baby' ? 70 : S.pet.stage === 'child' ? 105 : 130, look, t);
+    const look = { ...S.pet, hair: S.hair, outfit: S.outfit, acc: S.acc, wear: S.wear };
+    if (h4Clip && t > h4Clip.until) h4Clip = null;
+    const o = { wander: true, ...(h4Clip ? { clip: h4Clip.clip, action: h4Clip.action, t0: h4Clip.t0 } : {}) };
+    drawPet(rctx, 240 + dx, 238 + dy, S.pet.stage === 'egg' ? 120 : S.pet.stage === 'baby' ? 70 : S.pet.stage === 'child' ? 105 : 130, look, t, o);
     if (S.pet.sleeping) { rctx.fillStyle = 'rgba(29,37,87,.25)'; rctx.fillRect(0, 0, 480, 270); }
   }
   if (live >= 0) drawCare(rctx, live, care);
@@ -170,6 +179,7 @@ function act(action, arg) {
   if (typeof r === 'string') return toast(r);
   const kind = careKind(action, arg);
   if (kind) care = { kind, item: action === 'use' ? arg : action, t0: performance.now() };
+  const ha = { eat: 'eat', play: 'happy', wash: 'happy', wake: 'happy' }[kind]; if (ha && !['egg', 'dead'].includes(S.pet.stage)) h4Play({ action: ha });
   else if (EMO[action]) for (let i = 0; i < 3; i++) fx.push({ e: EMO[action], x: 200 + Math.random() * 80, y: 140 + Math.random() * 30, t0: performance.now() + i * 120 });
   if (action === 'restart') prevStage = 'egg';
   toast(r.msg + (r.coins ? ` (+${r.coins}코인)` : ''));
@@ -209,7 +219,10 @@ roomCv.onclick = () => { if (S && S.pet.stage === 'dead') openCreator('restart')
 const myLook = () => S.pet.custom && S.pet.custom.eyes ? S.pet.custom.eyes : S.pet.char, myColor = () => S.pet.custom ? S.pet.custom.color || 'mint' : '';
 function rcIcons(el) { const c = myColor(); if (!c || c === 'mint') return; el.querySelectorAll('img[data-rc]').forEach(im => recolorUrl(im.getAttribute('src'), c, u => { im.src = u; })); }
 const isCustom = () => !!(S.pet.custom && S.pet.custom.eyes);
-const icon = (type, key) => { if (type === 'acc' && key !== 'none') return `<img class="ico acc" src="assets/acc/${key}.png" alt="">`; // v1.8 layered 머리장식 icon
+const WSLOT = ['acc', 'eyes', 'neck', 'back', 'face', 'hand']; // v2.0 H4 slots (acc = 머리)
+const h4Icon = (type, key) => { const u = window.H4R && H4R.iconUrl({ color: S.pet.color, acc: type === 'acc' ? key : 'none', wear: type !== 'acc' ? { [type]: key } : {} }); return u || 'assets/h4/blank.png'; };
+const icon = (type, key) => { if (WSLOT.includes(type)) return `<img class="ico acc" src="${h4Icon(type, key)}" alt="">`;
+  if (type === 'acc' && key !== 'none') return `<img class="ico acc" src="assets/acc/${key}.png" alt="">`; // v1.8 layered 머리장식 icon
   const it = G.SHOP[type + '_' + key], who = it && it.customOnly && !isCustom() ? 'x1' : myLook(); // 기본 몸 전용 items: show on the base body
   return `<img class="ico" data-rc="1" src="assets/outfits/${who}/${S.pet.stage === 'adult' ? 'adult' : 'child'}/${type === 'hair' ? key + '_base' : type === 'acc' ? 'base_base' : 'base_' + key}.png" alt="">`; };
 const itemIco = k => `<img class="ico it" src="assets/items/${k}.png" alt="">`;
@@ -246,7 +259,7 @@ function submitRedeem() {
 $('#redeem-go').onclick = submitRedeem;
 $('#redeem-code').onkeydown = e => { if (e.key === 'Enter') submitRedeem(); };
 function gachaBox() { const R = G.GACHA.rates, gd = document.createElement('div'); gd.className = 'gacha-box';
-  gd.innerHTML = `<p class="hint">한 번에 🪙${G.GACHA.cost} · <b class="r-common">일반 ${R.common}%</b> 코인/간식 · <b class="r-rare">희귀 ${R.rare}%</b> 리본·꽃핀·상의 ${G.GACHA.rare.length - 2}종 · <b class="r-legend">전설 ${R.legend}%</b> 고양이귀·천사링·상의 ${G.GACHA.legend.length - 2}종 (상의는 뽑기 전용)<br>중복이면 코인 환급 (희귀 +${G.GACHA.dupRefund.rare}, 전설 +${G.GACHA.dupRefund.legend}) · ${G.GACHA.pity}번 안에 전설 확정 (지금 ${S.gachaPity || 0}/${G.GACHA.pity})</p>`;
+  gd.innerHTML = `<p class="hint">한 번에 🪙${G.GACHA.cost} · <b class="r-common">일반 ${R.common}%</b> 코인/간식 · <b class="r-rare">희귀 ${R.rare}%</b> 리본·비니·안경·목도리 등 ${G.GACHA.rare.length}종 · <b class="r-legend">전설 ${R.legend}%</b> 왕관·선글라스·날개·망토 등 ${G.GACHA.legend.length}종 (어른이 되면 보여요)<br>중복이면 코인 환급 (희귀 +${G.GACHA.dupRefund.rare}, 전설 +${G.GACHA.dupRefund.legend}) · ${G.GACHA.pity}번 안에 전설 확정 (지금 ${S.gachaPity || 0}/${G.GACHA.pity})</p>`;
   const gb = document.createElement('button'); gb.id = 'gacha-btn'; gb.className = 'big b-purple'; gb.textContent = `🎰 뽑기 (🪙${G.GACHA.cost})`; gb.onclick = pullGacha; gd.appendChild(gb);
   const g10 = document.createElement('button'); g10.id = 'gacha10-btn'; g10.className = 'big b-purple'; g10.textContent = `🎰 10연 (🪙${G.GACHA.tenCost})`; g10.onclick = pullGacha10; gd.appendChild(g10);
   const note = document.createElement('p'); note.className = 'hint'; note.textContent = `10연은 10번 값에서 1번을 뺀 🪙${G.GACHA.tenCost} · 의상 4, 아이템 4, 코인 2`; gd.appendChild(note); return gd; }
@@ -254,7 +267,7 @@ function gachaBox() { const R = G.GACHA.rates, gd = document.createElement('div'
 let gMode = 'one';
 function gachaFace(r) {
   const it = r.item && G.SHOP[r.item];
-  if (it && it.type === 'acc') return `<img src="assets/acc/${r.key}.png" alt="">`;
+  if (it && WSLOT.includes(it.type)) return `<img src="${h4Icon(it.type, it.key)}" alt="">`;
   if (it && it.type === 'outfit') return `<img data-rc="1" src="assets/outfits/${isCustom() ? myLook() : 'x1'}/${S.pet.stage === 'adult' ? 'adult' : 'child'}/base_${r.key}.png" alt="">`;
   return `<span class="g-emoji">${r.slot === 'coin' || (r.coins && !r.item) ? '🪙' : r.item === 'snack' ? '🍪' : r.item === 'medicine' ? '💊' : '🎁'}</span>`;
 }
@@ -266,8 +279,8 @@ function pullGacha() {
   $('#g-title').textContent = '뽑기!'; $('#g-again').textContent = '한 번 더'; $('#g-list').classList.add('hidden'); cap.classList.remove('hidden');
   m.dataset.rarity = r.rarity; cap.className = 'g-capsule shake'; out.className = 'g-result hidden'; $('#g-ok').disabled = true;
   setTimeout(() => { cap.className = 'g-capsule open r-' + r.rarity; }, 1100);
-  setTimeout(() => { const gt = r.item && G.SHOP[r.item] && G.SHOP[r.item].type, img = gt === 'acc' ? `<img class="g-img" src="assets/acc/${r.key}.png" alt="">` : gt === 'outfit' ? `<img class="g-img" data-rc="1" src="assets/outfits/${isCustom() ? myLook() : 'x1'}/${S.pet.stage === 'adult' ? 'adult' : 'child'}/base_${r.key}.png" alt="">` : `<div class="g-emoji">${r.item === 'snack' ? '🍪' : r.item === 'medicine' ? '💊' : '🪙'}</div>`;
-    out.innerHTML = `<div class="g-tier r-${r.rarity}">${'★'.repeat({ common: 1, rare: 2, legend: 3 }[r.rarity])} ${r.rarityKo}</div>${img}<div class="g-name">${r.name}</div><div class="hint">${r.dup ? `이미 있어요! 중복 환급 +${r.coins}코인` : r.isNew ? (gt === 'outfit' ? '새 상의! 바로 입었어요 ✨' + (isCustom() ? '' : ' (기본 몸에서 보여요)') : '새 머리장식! 바로 썼어요 ✨') : '가방/코인에 넣었어요'}</div>`;
+  setTimeout(() => { const gt = r.item && G.SHOP[r.item] && G.SHOP[r.item].type, img = WSLOT.includes(gt) ? `<img class="g-img" src="${h4Icon(gt, r.key)}" alt="">` : gt === 'outfit' ? `<img class="g-img" data-rc="1" src="assets/outfits/${isCustom() ? myLook() : 'x1'}/${S.pet.stage === 'adult' ? 'adult' : 'child'}/base_${r.key}.png" alt="">` : `<div class="g-emoji">${r.item === 'snack' ? '🍪' : r.item === 'medicine' ? '💊' : '🪙'}</div>`;
+    out.innerHTML = `<div class="g-tier r-${r.rarity}">${'★'.repeat({ common: 1, rare: 2, legend: 3 }[r.rarity])} ${r.rarityKo}</div>${img}<div class="g-name">${r.name}</div><div class="hint">${r.dup ? `이미 있어요! 중복 환급 +${r.coins}코인` : r.isNew ? '새 액세서리! 바로 착용했어요 ✨' + (S.pet.stage === 'adult' ? '' : ' (어른이 되면 보여요)') : '가방/코인에 넣었어요'}</div>`;
     out.className = 'g-result pop r-' + r.rarity; rcIcons(out); $('#g-ok').disabled = false; }, 1600); }
 function pullGacha10() {
   if (!S) return; const r = G.act(S, 'gacha10', null, Date.now());
@@ -375,33 +388,34 @@ $('#sc-reveal').onclick = () => finishScratch();
 $('#sc-ok').onclick = () => { sc = null; closeModal('scratch-modal'); };
 $('#sc-close').onclick = () => { sc = null; closeModal('scratch-modal'); toast('가방에서 이어서 긁을 수 있어요'); };
 // ---- WARDROBE (꾸미기): 헤어/옷 tabs, live preview ----
-let wTab = 'hair', wTry = null; // wTry = {slot, k}: try-on preview of an unowned item (nothing bought or saved)
+let wTab = 'acc', wTry = null; // wTry = {slot, k}: try-on preview of an unowned item (nothing bought or saved)
 const wcv = $('#wPreview'), wctx = wcv.getContext('2d');
-const BASE_KO = { hair: '기본 머리', outfit: '기본 상의', acc: '없음' };
+const BASE_KO = { hair: '기본 머리', outfit: '기본 상의', acc: '없음', eyes: '없음', neck: '없음', back: '없음', face: '없음', hand: '없음' };
+const wOn = (slot, k) => (G.WEAR[slot] ? (S.wear || {})[slot] || 'none' : S[slot]) === k;
 function openWardrobe() { wTry = null; renderWardrobe(); $('#wardrobe-modal').classList.remove('hidden'); }
 function renderWardrobe() { // 꾸미기 shop: owned -> tap to wear, not owned -> tap to try on, then 구매하기 buys (auto-wears)
   const tabs = $('#w-tabs'); tabs.innerHTML = '';
-  for (const [t, ko] of [['char', '캐릭터'], ['hair', '헤어'], ['outfit', '상의'], ['acc', '머리장식'], ['gacha', '뽑기 🎰']]) { const b = document.createElement('button'); b.className = 'small' + (t === wTab ? ' sel' : ''); b.textContent = ko; b.dataset.tab = t; b.onclick = () => { wTab = t; wTry = null; renderWardrobe(); }; tabs.appendChild(b); }
+  for (const [t, ko] of [['char', '캐릭터'], ['acc', '머리'], ['eyes', '눈'], ['neck', '목'], ['back', '등'], ['face', '볼'], ['hand', '손'], ['gacha', '뽑기 🎰']]) { const b = document.createElement('button'); b.className = 'small' + (t === wTab ? ' sel' : ''); b.textContent = ko; b.dataset.tab = t; b.onclick = () => { wTab = t; wTry = null; renderWardrobe(); }; tabs.appendChild(b); }
   renderTry();
   const list = $('#w-list'); list.innerHTML = ''; list.classList.toggle('gacha', wTab === 'gacha');
-  if (wTab === 'char') { const d = document.createElement('div'); d.className = 'char-box'; const tr = G.TRAITS[S.pet.char], c = S.pet.custom;
-    d.innerHTML = `<p><b>${esc(S.pet.name || '(이름 없음)')}</b> · ${c ? `기본 몸 · ${G.CUSTOM.eyesKo[c.eyes]} · ${G.CUSTOM.colorsKo[c.color]}` : `프리셋 ${S.pet.char}번`} · 성격 ${tr.name}</p>`;
+  if (wTab === 'char') { const d = document.createElement('div'); d.className = 'char-box'; const tr = G.TRAITS[S.pet.char];
+    d.innerHTML = `<p><b>${esc(S.pet.name || '(이름 없음)')}</b> · 찹쌀반달 · ${G.H4.colorsKo[G.h4Color(S.pet)]} · 성격 ${tr.name}</p>`;
     const b = document.createElement('button'); b.id = 'w-edit-char'; b.className = 'big b-green'; b.textContent = '✏️ 이름·모습 바꾸기'; b.onclick = () => openCreator('edit'); d.appendChild(b);
     list.appendChild(d); $('#w-note').textContent = S.pet.stage === 'egg' ? '알일 때는 성격도 바꿀 수 있어요' : '성격은 새 알에서만 정할 수 있어요'; return; }
-  if (wTab === 'gacha') { list.appendChild(gachaBox()); $('#w-note').textContent = '뽑기에서 나온 상의·머리장식은 바로 입어요'; return; }
-  for (const k of { hair: G.HAIRS, outfit: G.OUTFITS, acc: G.ACCS }[wTab]) { const sk = wTab + '_' + k, it = G.SHOP[sk], own = G.ownKey(S, wTab, k), on = S[wTab] === k;
+  if (wTab === 'gacha') { list.appendChild(gachaBox()); $('#w-note').textContent = '뽑기에서 나온 액세서리는 바로 착용해요 (어른부터 보여요)'; return; }
+  for (const k of { hair: G.HAIRS, outfit: G.OUTFITS, acc: G.ACCS, ...G.WEAR }[wTab]) { const sk = wTab + '_' + k, it = G.SHOP[sk], own = G.ownKey(S, wTab, k), on = wOn(wTab, k);
     const tr = wTry && wTry.slot === wTab && wTry.k === k; const b = document.createElement('button'); b.className = 'w-item' + (on ? ' on' : '') + (own ? '' : ' locked') + (tr ? ' try' : ''); b.dataset.item = wTab + ':' + k;
-    const price = it ? G.priceOf(S, sk) : 0, tag = on ? '착용중' : own ? '입기' : it.gacha ? '🎰 뽑기 전용' : `🪙${price}${price < it.price ? ' 반값' : ''}`, xo = it && it.customOnly && !isCustom();
+    const price = it ? G.priceOf(S, sk) : 0, tag = on ? '착용중' : own ? '입기' : it.gacha ? '🎰 뽑기 전용' : `🪙${price}${price < it.price ? ' 반값' : ''}`, xo = it && it.customOnly && !isCustom() && !WSLOT.includes(wTab);
     b.innerHTML = `${icon(wTab, k)}<small>${k === 'base' || k === 'none' ? BASE_KO[wTab] : it.name}</small><em>${tag}</em>${xo ? '<i class="x-only">기본 몸 전용</i>' : ''}`;
     b.onclick = () => { if (own) { wTry = null; act('equip', wTab + ':' + k); } else { wTry = tr ? null : { slot: wTab, k }; renderWardrobe(); } }; // unowned: tap = 미리보기 only
     list.appendChild(b); }
   rcIcons(list);
-  $('#w-note').textContent = ['egg', 'baby'].includes(S.pet.stage) ? '어린이가 되면 옷을 입어요 (미리보기)' : S.pet.stage === 'dead' ? '' : '가진 건 눌러서 입기 · 안 가진 건 눌러서 미리 입어보기 (🎰 뽑기에서만 나와요)' + (!isCustom() && ['hair', 'outfit'].includes(wTab) ? ' · 새 헤어·상의는 기본 몸 전용이에요 (프리셋은 기본 차림으로 보여요)' : '');
+  $('#w-note').textContent = S.pet.stage !== 'adult' && S.pet.stage !== 'dead' ? '액세서리는 어른이 되면 보여요 (지금은 어른 모습 미리보기) · 가진 건 눌러서 착용' : S.pet.stage === 'dead' ? '' : '가진 건 눌러서 입기 · 안 가진 건 눌러서 미리 입어보기 (🎰 뽑기에서만 나와요)' + (!isCustom() && ['hair', 'outfit'].includes(wTab) ? ' · 새 헤어·상의는 기본 몸 전용이에요 (프리셋은 기본 차림으로 보여요)' : '');
 }
 function drawWardrobe(t) { const c = wctx; c.fillStyle = '#fff5f8'; c.fillRect(0, 0, wcv.width, wcv.height); c.fillStyle = '#fbe3ea'; c.fillRect(0, wcv.height - 26, wcv.width, 26);
-  const stage = ['child', 'adult'].includes(S.pet.stage) ? S.pet.stage : 'child';
-  drawPet(c, wcv.width / 2, wcv.height - 14, stage === 'adult' ? 200 : 150, { ...S.pet, stage, sick: false, sleeping: false, ...wLook() }, t, { still: true }); }
-const wLook = () => { const l = { hair: S.hair, outfit: S.outfit, acc: S.acc }; if (wTry) l[wTry.slot] = wTry.k; return l; };
+  const stage = window.H4R ? 'adult' : ['child', 'adult'].includes(S.pet.stage) ? S.pet.stage : 'child'; // H4: always preview the adult (items show from ADULT)
+  drawPet(c, wcv.width / 2, wcv.height - 14, window.H4R ? 126 : stage === 'adult' ? 200 : 150, { ...S.pet, stage, sick: false, sleeping: false, ...wLook() }, t, { still: true }); }
+const wLook = () => { const l = { hair: S.hair, outfit: S.outfit, acc: S.acc, wear: { ...(S.wear || {}) } }; if (wTry) { if (G.WEAR[wTry.slot]) l.wear[wTry.slot] = wTry.k; else l[wTry.slot] = wTry.k; } return l; };
 function renderTry() { const bar = $('#w-try'); if (!wTry || G.ownKey(S, wTry.slot, wTry.k)) { wTry = null; bar.classList.add('hidden'); return; }
   const sk = wTry.slot + '_' + wTry.k, it = G.SHOP[sk], price = G.priceOf(S, sk); bar.classList.remove('hidden');
   $('#w-try-name').textContent = `👀 미리보기: ${it.name}` + (it.gacha ? ' (뽑기 전용)' : ` · 🪙${price}`);
@@ -441,7 +455,8 @@ function drawPlaza(t) {
   }).sort((a, b) => a.p.y - b.p.y);
   for (const { e, p } of ents) {
     const sz = e.stage === 'egg' ? 44 : e.stage === 'baby' ? 34 : e.stage === 'child' ? 50 : 60;
-    drawPet(pctx, p.x, p.y, sz, e, t + p.x * 10, { walking: p.w });
+    if (p.lx != null && Math.abs(p.x - p.lx) > 0.2) p.dir = Math.sign(p.x - p.lx); p.lx = p.x;
+    drawPet(pctx, p.x, p.y, sz, e, t + p.x * 10, { walking: p.w, dir: p.dir || 1 });
     pctx.font = '11px Galmuri9, monospace'; pctx.textAlign = 'center';
     const name = e.nickname + (e.sid === socket.id ? ' (나)' : ''); const w = pctx.measureText(name).width + 8;
     pctx.fillStyle = e.sid === socket.id ? '#f7a8c4' : '#fff5f8'; pctx.fillRect(p.x - w / 2, p.y + 3, w, 14);
@@ -729,6 +744,8 @@ function miniBind() {
   socket.on('m:result', r => { MG = null; $('#end-title').textContent = r.game === 'memory' ? '🃏 다 맞췄어요!' : '💗 시간 끝!';
     $('#end-msg').textContent = (r.game === 'memory' ? `${r.score}번 뒤집기` : `하트 ${r.score}개`) + ` · +${r.coins} 코인, 에너지 -${r.energy}`; $('#end-modal').classList.remove('hidden'); });
 }
+// v2.0 H4: one body for everyone, so the 8 card faces = 6 child colours + pink baby + egg (was 7 preset characters + egg)
+const memLook = f => !f ? { char: 1, stage: 'egg' } : f <= 6 ? { char: f, stage: 'child', color: G.H4.colors[f - 1] } : { char: f, stage: 'baby', color: 'pink' };
 const MC = { cols: 4, w: 96, h: 64, x0: 36, y0: 8, gx: 12, gy: 8 };
 const cardRect = i => ({ x: MC.x0 + (i % 4) * (MC.w + MC.gx), y: MC.y0 + Math.floor(i / 4) * (MC.h + MC.gy) });
 const HOLES = [...Array(9)].map((_, i) => ({ x: 100 + (i % 3) * 140, y: 70 + Math.floor(i / 3) * 85 }));
@@ -743,7 +760,7 @@ function drawMini(t) { if (!MG || mcv.classList.contains('hidden')) return; cons
   if (MG.game === 'memory') { $('#m-info').textContent = `뒤집기 ${MG.moves}`;
     MG.cards.forEach((cd, i) => { const r = cardRect(i); c.fillStyle = '#1d2557'; c.fillRect(r.x - 2, r.y - 2, MC.w + 4, MC.h + 4);
       if (cd.up || cd.done) { c.fillStyle = cd.done ? '#d8f5c8' : '#fff'; c.fillRect(r.x, r.y, MC.w, MC.h);
-        drawPet(c, r.x + MC.w / 2, r.y + MC.h - 4, 54, cd.f ? { char: cd.f, stage: 'child' } : { char: 1, stage: 'egg' }, t, { still: true }); }
+        drawPet(c, r.x + MC.w / 2, r.y + MC.h - 4, 54, memLook(cd.f), t, { still: true }); }
       else { c.fillStyle = '#f7a8b8'; c.fillRect(r.x, r.y, MC.w, MC.h); heart(c, r.x + MC.w / 2, r.y + MC.h / 2, 4, '#fff'); } }); }
   else { const now = t, left = Math.max(0, MG.end - now); $('#m-info').textContent = `💗 ${MG.hits} · ${Math.ceil(left / 1000)}초`;
     if (left <= 0) { const m = MG; MG = null; socket.emit('m:end', { game: 'pop', score: m.hits }); return; }
@@ -838,7 +855,7 @@ const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 let CR = null; const crcv = $('#crPreview'), crctx = crcv.getContext('2d');
 function openCreator(mode) {
   const p = S && S.pet, c = p && p.custom;
-  CR = { mode, body: c ? 'custom' : mode === 'new' ? 'custom' : p.char, eyes: c ? c.eyes : 'x1', color: c ? c.color : 'mint', char: p ? p.char : 1, name: p && p.name || '' };
+  CR = { mode, body: c ? 'custom' : mode === 'new' ? 'custom' : p.char, eyes: c ? c.eyes : 'x1', color: c ? c.color : 'mint', char: p ? p.char : 1, name: p && p.name || '', h4: p ? G.h4Color(p) : 'white' };
   $('#cr-title').textContent = mode === 'edit' ? '캐릭터 바꾸기' : mode === 'restart' ? '새 알 만들기' : '나만의 펫 만들기';
   $('#cr-ok').textContent = mode === 'edit' ? '저장하기' : '이 펫으로 시작!'; $('#cr-cancel').classList.toggle('hidden', mode === 'new');
   $('#cr-name').value = CR.name; renderCreator(); $('#creator-modal').classList.remove('hidden'); }
@@ -847,6 +864,7 @@ const ABIL = { 1: ['🧼', '청결 150 · 병↓ · 약 반값'], 2: ['💗', '�
 const traitLocked = () => CR.mode === 'edit' && S.pet.stage !== 'egg';
 function crBtn(parent, html, sel, on, data) { const b = document.createElement('button'); b.className = 'cr-opt' + (sel ? ' sel' : ''); b.innerHTML = html; b.onclick = on; if (data) b.dataset.opt = data; parent.appendChild(b); return b; }
 function renderCreator() {
+  if (window.H4R) return renderCreatorH4();
   const body = $('#cr-body'); body.innerHTML = '';
   // 성격 never decides looks: once the trait is locked, a custom pet can't jump to the preset that happens to share its trait
   const bodies = traitLocked() ? (S.pet.custom ? ['custom'] : [S.pet.char, 'custom']) : [1, 2, 3, 4, 5, 6, 7, 'custom'];
@@ -862,15 +880,24 @@ function renderCreator() {
   for (let k = 1; k <= G.NCHAR; k++) { const b = crBtn(tr, `<b>${ABIL[k][0]}</b><small>${G.TRAITS[k].name}</small><small class="ab">${ABIL[k][1]}</small>`, CR.char === k, () => { if (lock) return toast(traitLocked() ? '성격은 새 알에서만 바꿀 수 있어요' : '프리셋은 성격이 정해져 있어요'); CR.char = k; renderCreator(); }, 'trait:' + k); if (lock && CR.char !== k) b.disabled = true; }
   $('#cr-tdesc').textContent = '✨ ' + G.TRAITS[CR.char].desc + (traitLocked() ? ' (성격은 새 알에서만 바꿀 수 있어요)' : CR.body !== 'custom' ? ' (프리셋은 능력이 정해져 있어요 · 기본 몸이면 자유롭게 골라요)' : ' (능력만 바뀌고 모습은 그대로예요)');
 }
-function drawCreator(t) { const c = crctx; c.fillStyle = '#fff5f8'; c.fillRect(0, 0, crcv.width, crcv.height); c.fillStyle = '#fbe3ea'; c.fillRect(0, crcv.height - 24, crcv.width, 24);
+function renderCreatorH4() { // v2.0: single H4 body -> only colour + 성격 (old 몸/눈 rows hidden, their data kept)
+  $('#cr-body').classList.add('hidden'); $('#cr-body').previousElementSibling.classList.add('hidden'); $('#cr-eyes').classList.add('hidden'); $('#cr-eyes').previousElementSibling.classList.add('hidden'); $('#cr-custom').classList.remove('hidden');
+  const co = $('#cr-colors'); co.innerHTML = '';
+  for (const k of G.H4.colors) crBtn(co, `<i class="sw" style="background:${G.H4.hex[k]}"></i><small>${G.H4.colorsKo[k]}</small>`, CR.h4 === k, () => { CR.h4 = k; renderCreator(); }, 'color:' + k);
+  const tr = $('#cr-trait'); tr.innerHTML = ''; const lock = traitLocked();
+  for (let k = 1; k <= G.NCHAR; k++) { const b = crBtn(tr, `<b>${ABIL[k][0]}</b><small>${G.TRAITS[k].name}</small><small class="ab">${ABIL[k][1]}</small>`, CR.char === k, () => { if (lock) return toast('성격은 새 알에서만 바꿀 수 있어요'); CR.char = k; renderCreator(); }, 'trait:' + k); if (lock && CR.char !== k) b.disabled = true; }
+  $('#cr-tdesc').textContent = '✨ ' + G.TRAITS[CR.char].desc + (lock ? ' (성격은 새 알에서만 바꿀 수 있어요)' : ' (능력만 바뀌고 모습은 그대로예요)'); }
+function drawCreator(t) { const c = crctx;
+  if (window.H4R) { c.fillStyle = '#fff5f8'; c.fillRect(0, 0, crcv.width, crcv.height); c.fillStyle = '#fbe3ea'; c.fillRect(0, crcv.height - 24, crcv.width, 24); // 아기 · 어린이 · 어른
+    [['baby', 42, 48], ['child', 112, 70], ['adult', 192, 84]].forEach(([st, x, sz]) => drawPet(c, x, crcv.height - 12, sz, { stage: st, color: CR.h4 }, t, { still: true })); return; } c.fillStyle = '#fff5f8'; c.fillRect(0, 0, crcv.width, crcv.height); c.fillStyle = '#fbe3ea'; c.fillRect(0, crcv.height - 24, crcv.width, 24);
   const lk = CR.body === 'custom' ? { char: CR.char, custom: { eyes: CR.eyes, color: CR.color } } : { char: CR.body };
   drawPet(c, crcv.width / 2, crcv.height - 12, 170, { ...lk, stage: 'child', hair: 'base', outfit: 'base', acc: 'none' }, t, { still: true }); }
 $('#cr-ok').onclick = () => {
-  const name = G.cleanName($('#cr-name').value), custom = CR.body === 'custom' ? { eyes: CR.eyes, color: CR.color } : null, char = CR.body === 'custom' ? CR.char : CR.body;
+  const name = G.cleanName($('#cr-name').value), h4 = !!window.H4R, custom = h4 ? null : CR.body === 'custom' ? { eyes: CR.eyes, color: CR.color } : null, char = h4 || CR.body === 'custom' ? CR.char : CR.body, color = CR.h4;
   closeModal('creator-modal');
-  if (CR.mode === 'new') { const ident = getIdentity(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.newPlayer(ident.playerId, ident.nickname, Date.now(), char, custom, name))); start(); return; }
-  if (CR.mode === 'restart') return act('restart', { char, custom, name });
-  act('look', { name, custom, ...(traitLocked() ? {} : { char }) }); };
+  if (CR.mode === 'new') { const ident = getIdentity(); localStorage.setItem(SAVE_KEY, JSON.stringify(G.newPlayer(ident.playerId, ident.nickname, Date.now(), char, custom, name, color))); start(); return; }
+  if (CR.mode === 'restart') return act('restart', { char, custom, name, color });
+  act('look', { name, ...(h4 ? { color } : { custom }), ...(traitLocked() ? {} : { char }) }); };
 $('#cr-cancel').onclick = () => closeModal('creator-modal');
 (function crLoop(t) { if (CR && !$('#creator-modal').classList.contains('hidden')) drawCreator(t); requestAnimationFrame(crLoop); })(0);
 start(); // after creator code is defined

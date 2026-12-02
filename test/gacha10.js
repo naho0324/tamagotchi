@@ -18,7 +18,7 @@ assert.ok(pack.ten); assert.strictEqual(pack.results.length, 10);
 assert.strictEqual(count(pack.results, 'costume'), 4);
 assert.strictEqual(count(pack.results, 'item'), 4);
 assert.strictEqual(count(pack.results, 'coin'), 2);
-assert.ok(pack.results.filter(r => r.slot === 'costume').every(r => cosmetic.has(r.item) && ['hair', 'outfit', 'acc'].includes(G.SHOP[r.item].type)));
+assert.ok(pack.results.filter(r => r.slot === 'costume').every(r => cosmetic.has(r.item) && ['hair', 'outfit', 'acc', ...Object.keys(G.WEAR)].includes(G.SHOP[r.item].type)));
 assert.ok(pack.results.filter(r => r.slot === 'item').every(r => r.item === 'snack' || r.item === 'medicine'));
 assert.ok(pack.results.filter(r => r.slot === 'coin').every(r => [20, 30, 45].includes(r.coins) && !r.item));
 assert.ok(pack.results.filter(r => r.slot === 'costume').every(r => r.rarity === 'rare')); // 0.9 is not legend
