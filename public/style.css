@@ -24,10 +24,28 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 #1d2557}
 .box h2,.box h3{margin:4px 0;text-align:center}.item{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:2px dashed #f2b6c8}
 #toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#1d2557;color:#fff;padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:20}
 #toast.show{opacity:1}
-.touch{display:flex;gap:8px}.touch button{flex:1;font-size:22px;padding:14px 0;user-select:none}.touch .jump{flex:1.4;background:#f7a8c4}
-@media(min-width:700px){.touch{display:none}}
 .lobby{width:auto;max-height:none}.lobby .item span.dot{display:inline-block;width:14px;height:14px;border:2px solid #1d2557;margin-right:6px;vertical-align:middle}
-.dpad button{font-size:20px}@media(min-width:700px){.dpad{display:none}}
+
+/* Shared cross D-pad (shown on phone and desktop; thumb-sized, pixel-art) */
+.pad-row{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 4px 10px;flex-wrap:wrap}
+.pad-actions{display:flex;flex-direction:column;gap:10px;min-width:120px;flex:1;max-width:220px}
+.pad-actions button{min-height:56px;font-size:16px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+#v-jump,.pad-actions .jump{background:#f7a8c4}
+#sCv.hidden ~ .pad-row,#rCv.hidden ~ .pad-row,#bkCv.hidden ~ .pad-row{display:none!important}
+.dpad{--s:58px;width:calc(var(--s)*3);height:calc(var(--s)*3);display:grid;grid-template-columns:repeat(3,var(--s));grid-template-rows:repeat(3,var(--s));user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none;position:relative;flex:none}
+.dpad::before,.dpad::after{content:'';position:absolute;background:#1d2557;z-index:0;pointer-events:none}
+.dpad::before{left:var(--s);top:0;width:var(--s);height:100%}
+.dpad::after{top:var(--s);left:0;height:var(--s);width:100%}
+.dpad-nub{grid-column:2;grid-row:2;background:#e8a0b4;border:3px solid #1d2557;box-shadow:inset 2px 2px 0 #ffd0dc,inset -2px -2px 0 #c2455a;pointer-events:none;position:relative;z-index:1}
+.dpad-up{grid-column:2;grid-row:1;border-radius:8px 8px 0 0}
+.dpad-down{grid-column:2;grid-row:3;border-radius:0 0 8px 8px}
+.dpad-left{grid-column:1;grid-row:2;border-radius:8px 0 0 8px}
+.dpad-right{grid-column:3;grid-row:2;border-radius:0 8px 8px 0}
+.dpad-btn{margin:0;padding:0;font-size:22px;line-height:1;color:#1d2557;background:#fff5f8;border:3px solid #1d2557;box-shadow:0 3px 0 #1d2557,inset 2px 2px 0 #fff,inset -2px -2px 0 #f2b6c8;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.dpad-btn.on{background:#f7a8c4;transform:translateY(2px);box-shadow:0 1px 0 #1d2557,inset 2px 2px 0 #ffd0dc,inset -2px -2px 0 #c2455a}
+.dpad-btn.off,.dpad-btn:disabled{background:#e4e0ea;color:#9aa0b8;opacity:.45;box-shadow:0 2px 0 #8a8aa8,inset 0 0 0 0 #fff;cursor:default;transform:none;filter:grayscale(.35)}
+@media(max-width:420px){.dpad{--s:52px}.pad-actions button{min-height:50px}}
+@media(min-width:700px){.dpad{--s:54px}}
 canvas, img { image-rendering: pixelated; image-rendering: crisp-edges; }
 
 .boss-pre { height: 110px; display: block; margin: 4px auto; }

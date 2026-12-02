@@ -472,14 +472,20 @@ function drawPlaza(t) {
 // ---- VOLLEY ----
 const vcv = $('#vCv'), vctx = vcv.getContext('2d'); vctx.imageSmoothingEnabled = false;
 let V = null; const keys = { left: false, right: false, up: false };
+const vKey = { left: false, right: false, up: false }, vPad = { left: false, right: false, up: false };
 const KEYMAP = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'up', w: 'up', W: 'up', ' ': 'up' };
-function sendInput() { if (V) socket.emit('v:input', { left: keys.left, right: keys.right, up: keys.up }); }
-addEventListener('keydown', e => { const k = KEYMAP[e.key]; if (k && V) { e.preventDefault(); if (!keys[k]) { keys[k] = true; sendInput(); } } });
-addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k && V) { keys[k] = false; sendInput(); } });
-document.querySelectorAll('.touch button').forEach(b => {
-  const k = b.dataset.k; const on = v => e => { e.preventDefault(); keys[k] = v; sendInput(); };
-  b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false)); b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
-});
+function sendInput() {
+  keys.left = vKey.left || vPad.left; keys.right = vKey.right || vPad.right; keys.up = vKey.up || vPad.up;
+  if (V) socket.emit('v:input', { left: keys.left, right: keys.right, up: keys.up });
+}
+addEventListener('keydown', e => { const k = KEYMAP[e.key]; if (k && V) { e.preventDefault(); if (!vKey[k]) { vKey[k] = true; sendInput(); } } });
+addEventListener('keyup', e => { const k = KEYMAP[e.key]; if (k && V) { vKey[k] = false; sendInput(); } });
+DPad.bind($('#volley-pad'), { mode: 'hold', onChange: s => { vPad.left = s.left; vPad.right = s.right; vPad.up = s.up; sendInput(); } });
+{ const jump = v => e => { e.preventDefault(); vPad.up = v; sendInput(); };
+  const jb = $('#v-jump');
+  jb.addEventListener('pointerdown', jump(true));
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) jb.addEventListener(ev, jump(false));
+  jb.addEventListener('contextmenu', e => e.preventDefault()); }
 $('#v-quit').onclick = () => socket.emit('v:leave');
 // physics constants mirror volley.js
 const VW = 480, VG = 270, VPR = 26, VNET = 240, VNW = 8, INTERP_MS = 70;
@@ -534,7 +540,7 @@ function turn(d) { // queue up to 2 turns locally (same rule as server) and send
   if (SN.q.length < 2) { SN.q.push(d); socket.emit('s:dir', d); }
 }
 addEventListener('keydown', e => { if (SN && SKEY[e.key]) { e.preventDefault(); turn(SKEY[e.key]); } });
-document.querySelectorAll('.dpad button').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); turn(b.dataset.d); }));
+DPad.bind($('#snake-pad'), { mode: 'tap', onTap: turn });
 let sw = null; scv.addEventListener('pointerdown', e => sw = [e.clientX, e.clientY]);
 scv.addEventListener('pointerup', e => { if (!sw) return; const dx = e.clientX - sw[0], dy = e.clientY - sw[1]; sw = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
   turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')); });
@@ -570,16 +576,19 @@ function drawSnake(t) {
 const BOSS = new Image(); BOSS.src = 'assets/boss/monggu.png';
 const rcv = $('#rCv'), rc = rcv.getContext('2d'); rc.imageSmoothingEnabled = false;
 let RD = null; const rkeys = { l: false, r: false, u: false, d: false };
+const rKey = { l: false, r: false, u: false, d: false }, rPad = { l: false, r: false, u: false, d: false };
 const RKEY = { ArrowLeft: 'l', a: 'l', A: 'l', ArrowRight: 'r', d: 'r', D: 'r', ArrowUp: 'u', w: 'u', W: 'u', ArrowDown: 'd', s: 'd', S: 'd' };
-function rSend() { if (RD) socket.emit('r:input', rkeys); }
+function rSend() {
+  rkeys.l = rKey.l || rPad.l; rkeys.r = rKey.r || rPad.r; rkeys.u = rKey.u || rPad.u; rkeys.d = rKey.d || rPad.d;
+  if (RD) socket.emit('r:input', rkeys);
+}
 function rAct(k) { if (!RD || !RD.cur) return; const me = RD.cur.p.find(q => q[0] === socket.id); if (!me || !me[4]) return;
   if (k === 'skill' && RD.skLocal > 0) return; if (k === 'skill') RD.skLocal = RD.cfg.SKILL_CD; socket.emit('r:act', k); }
 addEventListener('keydown', e => { if (!RD) return; const k = RKEY[e.key];
-  if (k) { e.preventDefault(); if (!rkeys[k]) { rkeys[k] = true; rSend(); } }
+  if (k) { e.preventDefault(); if (!rKey[k]) { rKey[k] = true; rSend(); } }
   else if (e.key === ' ' || e.key === 'j' || e.key === 'J') { e.preventDefault(); rAct('atk'); } else if (e.key === 'k' || e.key === 'K') { e.preventDefault(); rAct('skill'); } });
-addEventListener('keyup', e => { const k = RKEY[e.key]; if (k && RD) { rkeys[k] = false; rSend(); } });
-document.querySelectorAll('.rpad button').forEach(b => { const k = b.dataset.d, on = v => e => { e.preventDefault(); rkeys[k] = v; rSend(); };
-  b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false)); b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false)); });
+addEventListener('keyup', e => { const k = RKEY[e.key]; if (k && RD) { rKey[k] = false; rSend(); } });
+DPad.bind($('#raid-pad'), { mode: 'hold', onChange: s => { rPad.l = s.left; rPad.r = s.right; rPad.u = s.up; rPad.d = s.down; rSend(); } });
 let atkHold = null;
 $('#r-atk').addEventListener('pointerdown', e => { e.preventDefault(); rAct('atk'); clearInterval(atkHold); atkHold = setInterval(() => rAct('atk'), 320); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('#r-atk').addEventListener(ev, () => clearInterval(atkHold));
@@ -684,7 +693,7 @@ function bindRaid() {
   socket.on('r:kicked', kickedToPlaza); socket.on('s:kicked', kickedToPlaza); socket.on('v:kicked', m => { $('#match-status').textContent = m; });
   socket.on('r:lobby', l => { if (!$('#raid').classList.contains('hidden') && !RD) renderRaidLobby(l); });
   socket.on('r:start', d => { if (d.cheer) toast('애교쟁이의 응원! 모두 공격력 +10% 📣'); RD = { diffName: d.diffName, cur: null, looks: d.looks, cfg: d.cfg, disp: {}, pred: { x: 240, y: 255 }, acc: 0, lastT: 0, skLocal: 0, tAt: 0, bx: null, startAt: performance.now(), init: false };
-    Object.keys(rkeys).forEach(k => rkeys[k] = false); $('#r-lobby').classList.add('hidden'); rcv.classList.remove('hidden'); $('#raid .raid-act').classList.remove('hidden'); });
+    Object.keys(rkeys).forEach(k => rkeys[k] = rKey[k] = rPad[k] = false); $('#r-lobby').classList.add('hidden'); rcv.classList.remove('hidden'); $('#raid .raid-act').classList.remove('hidden'); });
   socket.on('r:state', st => { if (!RD) return; RD.cur = st; RD.tAt = performance.now(); $('#r-time').textContent = `⏱ ${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}`;
     const me = st.p.find(q => q[0] === socket.id); if (!me) return; const [, sx, sy, , , sk] = me, P = RD.pred;
     if (!RD.init || Math.hypot(sx - P.x, sy - P.y) > 40) { P.x = sx; P.y = sy; RD.init = true; } else { P.x += (sx - P.x) * 0.08; P.y += (sy - P.y) * 0.08; }
@@ -707,7 +716,7 @@ function bindSocket() {
     $('#end-modal').classList.remove('hidden'); });
   socket.on('plaza:state', l => { if (l.code !== myRoom) return; plazaMeta = l; plazaList = l.pets; });
   socket.on('v:waiting', () => $('#match-status').textContent = '상대를 찾는 중... (다른 사람이 매칭을 누르면 시작!)');
-  socket.on('v:start', d => { V = { ...d, state: null, buf: [], acc: 0, lastT: 0, pred: { x: d.side === 0 ? 90 : 390, y: 244, vy: 0 } }; Object.keys(keys).forEach(k => keys[k] = false);
+  socket.on('v:start', d => { V = { ...d, state: null, buf: [], acc: 0, lastT: 0, pred: { x: d.side === 0 ? 90 : 390, y: 244, vy: 0 } }; Object.keys(keys).forEach(k => keys[k] = vKey[k] = vPad[k] = false);
     $('#v-names').textContent = `${d.players[0].nickname} vs ${d.players[1].nickname}`; show('volley'); });
   socket.on('v:state', st => { if (V) { V.state = st; V.buf.push({ t: performance.now(), st }); if (V.buf.length > 20) V.buf.shift();
     // reconcile own predicted position toward server (soft), snap if far off
@@ -791,10 +800,12 @@ function bkAim(x) { const p = bkMine(); if (!p) return; if (bkRev()) x = p.lo + 
 function bkSend(force) { if (!BK || BK.tx === BK.lastTx) return; const now = performance.now(); if (!force && now - (BK.sent || 0) < 30) return; BK.sent = now; BK.lastTx = BK.tx; socket.emit('bk:x', BK.tx); }
 const bkPtr = e => { if (!BK) return; const r = bkcv.getBoundingClientRect(); bkAim((e.clientX - r.left) * 480 / r.width); };
 bkcv.addEventListener('pointerdown', bkPtr); bkcv.addEventListener('pointermove', e => { if (e.buttons || e.pointerType !== 'mouse') bkPtr(e); });
-let bkHold = 0; const bkKeys = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
-addEventListener('keydown', e => { if (BK && bkKeys[e.key]) { e.preventDefault(); bkHold = bkKeys[e.key]; } });
-addEventListener('keyup', e => { if (bkKeys[e.key] === bkHold) bkHold = 0; });
-document.querySelectorAll('.bkpad button').forEach(b => { b.addEventListener('pointerdown', e => { e.preventDefault(); bkHold = +b.dataset.m; }); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, () => { bkHold = 0; })); });
+let bkHold = 0, bkKey = 0, bkPad = 0;
+const bkKeys = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
+function bkSyncHold() { bkHold = bkPad || bkKey; }
+addEventListener('keydown', e => { if (BK && bkKeys[e.key]) { e.preventDefault(); bkKey = bkKeys[e.key]; bkSyncHold(); } });
+addEventListener('keyup', e => { if (bkKeys[e.key] === bkKey) { bkKey = 0; bkSyncHold(); } });
+DPad.bind($('#bk-pad'), { mode: 'hold', onChange: s => { bkPad = s.left && !s.right ? -1 : s.right && !s.left ? 1 : 0; bkSyncHold(); } });
 function bkLobby(l) { const pl = $('#bk-players'); pl.innerHTML = '';
   l.players.forEach(p => { const d = document.createElement('div'); d.className = 'item';
     d.innerHTML = `<span><span class="dot" style="background:${p.color}"></span>${p.nickname}${p.sid === socket.id ? ' (나)' : ''}</span><span>${p.sid === l.host ? '👑 방장' : ''}</span>`; pl.appendChild(d); });
@@ -930,7 +941,7 @@ function duEnd(title, msg) { $('#end-title').textContent = title; $('#end-msg').
 // bomb
 const bcv = $('#bombCv'), bctx = bcv.getContext('2d'); bctx.imageSmoothingEnabled = false;
 function bombKey(d) { if (BM && BM.st && BM.st.holder === socket.id) socket.emit('b:key', d); }
-document.querySelectorAll('#bomb-pad button').forEach(b => b.onpointerdown = e => { e.preventDefault(); bombKey(b.dataset.d); });
+DPad.bind($('#bomb-pad'), { mode: 'tap', onTap: bombKey });
 addEventListener('keydown', e => { if ($('#duel').classList.contains('hidden') || !BM) return; const d = SKEY[e.key]; if (d) { e.preventDefault(); bombKey(d); } });
 function renderBombSeq() { const st = BM.st, mine = st.holder === socket.id;
   $('#bomb-seq').innerHTML = mine ? st.seq.map((d, i) => `<span class="${i < st.idx ? 'ok' : i === st.idx ? 'nx' : ''}">${ARW[d]}</span>`).join(' ') : '<span>😮‍💨</span>';
