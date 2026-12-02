@@ -44,6 +44,13 @@ const SHOP = {
   acc_sprout: { name: '새싹', price: 120, type: 'acc', key: 'sprout' }, acc_partyhat: { name: '고깔모자', price: 150, type: 'acc', key: 'partyhat' },
   acc_headphones: { name: '헤드폰', price: 250, type: 'acc', key: 'headphones' },
   acc_halo: { name: '천사링', price: 0, type: 'acc', key: 'halo', gacha: 'legend' },
+  // v2.0 H4 single base (찹쌀반달): slot items drawn for the adult H4 body (head = acc slot; eyes/neck/back/face/hand = player.wear)
+  acc_beanie: { name: '비니', price: 0, type: 'acc', key: 'beanie' },
+  eyes_glasses: { name: '동글 안경', price: 0, type: 'eyes', key: 'glasses' }, eyes_sunglasses: { name: '선글라스', price: 0, type: 'eyes', key: 'sunglasses' },
+  neck_scarf: { name: '목도리', price: 0, type: 'neck', key: 'scarf' }, neck_bowtie: { name: '나비넥타이', price: 0, type: 'neck', key: 'bowtie' },
+  back_wings: { name: '천사 날개', price: 0, type: 'back', key: 'wings' }, back_cape: { name: '망토', price: 0, type: 'back', key: 'cape' },
+  face_heart: { name: '하트 스티커', price: 0, type: 'face', key: 'heart' }, face_star: { name: '별 스티커', price: 0, type: 'face', key: 'star' },
+  hand_balloon: { name: '풍선', price: 0, type: 'hand', key: 'balloon' },
 };
 // v1.5 뽑기 (gacha): 60 coins/pull. 일반 70% (coins/snack), 희귀 25% (리본/꽃핀), 전설 5% (뽑기 전용 고양이귀).
 // Duplicate 희귀 -> +40 coins, duplicate 전설 -> +150 coins. Pity: 전설 guaranteed on the 30th pull without one.
@@ -51,11 +58,13 @@ const GACHA = { cost: 60, tenCost: 540, tenN: 10, pity: 30, rates: { common: 70,
   // 10연 = 9×단품(60×9=540). 슬롯은 항상 의상 4, 소모품 4, 코인 2. 단품 천장은 그대로 두고 칸마다 +1.
   common: [{ coins: 20 }, { coins: 30 }, { coins: 45 }, { snack: 2 }, { medicine: 1 }],
   // v1.9 "전부 뽑기전용": every hair/top/accessory (except free base/none) comes only from 뽑기
-  rare: ['acc_ribbon', 'acc_flower', 'hair_pony', 'hair_bob', 'hair_pigtail', 'hair_long', 'hair_bun', 'hair_spiky', 'outfit_hoodie', 'outfit_stripe', 'outfit_dress',
-    'outfit_raincoat', 'outfit_xmas', 'outfit_sailor', 'outfit_dino', 'outfit_chef', 'outfit_jersey', 'outfit_cardigan', 'outfit_bee', 'outfit_bear', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny'],
-  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'hair_afro', 'hair_curly', 'hair_braid', 'outfit_hanbok', 'outfit_space',
-    'outfit_tux', 'outfit_knight', 'outfit_idol', 'outfit_wizard', 'outfit_aodai'] };
-for (const r of ['rare', 'legend']) for (const k of GACHA[r]) Object.assign(SHOP[k], { gacha: r, price: 0 }); // no coin purchase for cosmetics
+  // v2.0 H4: the pet is one 찹쌀반달 body with slot accessories; hair_*/outfit_* can't be drawn on it, so they left the pools
+  // (their SHOP entries stay so owned ones are kept). Old pools: GACHA_V19 below.
+  rare: ['acc_ribbon', 'acc_flower', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny', 'acc_beanie', 'eyes_glasses', 'neck_scarf', 'neck_bowtie', 'face_heart', 'face_star', 'hand_balloon'],
+  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'eyes_sunglasses', 'back_wings', 'back_cape'] };
+const GACHA_V19 = { rare: ['hair_pony', 'hair_bob', 'hair_pigtail', 'hair_long', 'hair_bun', 'hair_spiky', 'outfit_hoodie', 'outfit_stripe', 'outfit_dress', 'outfit_raincoat', 'outfit_xmas', 'outfit_sailor', 'outfit_dino', 'outfit_chef', 'outfit_jersey', 'outfit_cardigan', 'outfit_bee', 'outfit_bear'],
+  legend: ['hair_afro', 'hair_curly', 'hair_braid', 'outfit_hanbok', 'outfit_space', 'outfit_tux', 'outfit_knight', 'outfit_idol', 'outfit_wizard', 'outfit_aodai'] };
+for (const r of ['rare', 'legend']) for (const k of GACHA[r].concat(GACHA_V19[r])) Object.assign(SHOP[k], { gacha: r, price: 0 }); // no coin purchase for cosmetics (old hair/tops stay 뽑기-only too) // no coin purchase for cosmetics
 const RARITY_KO = { common: '일반', rare: '희귀', legend: '전설' };
 // v1.11 긁는 복권: mostly small coins, sometimes a snack/consumable, rare coin jackpot. No hair/outfit/acc.
 // Pity counts only after the foil is claimed, so the shop counter can't spoil the card still under the foil.
@@ -71,7 +80,19 @@ LOTTERY.byId = Object.fromEntries(LOTTERY.prizes.map(p => [p.id, p]));
 LOTTERY.jackpots = LOTTERY.prizes.filter(p => p.tier === 'jackpot');
 const HAIRS = ['base', 'pony', 'bob', 'pigtail', 'afro', 'long', 'bun', 'spiky', 'curly', 'braid'];
 const OUTFITS = ['base', 'hoodie', 'stripe', 'dress', 'hanbok', 'space', 'raincoat', 'xmas', 'sailor', 'dino', 'tux', 'chef', 'knight', 'idol', 'wizard', 'aodai', 'jersey', 'cardigan', 'bee', 'bear']; // outfit = 상의 (top)
-const ACCS = ['none', 'crown', 'ribbon', 'flower', 'catears', 'bunny', 'beret', 'halo', 'sprout', 'partyhat', 'headphones'];
+const ACCS = ['none', 'crown', 'ribbon', 'flower', 'catears', 'bunny', 'beret', 'halo', 'sprout', 'partyhat', 'headphones', 'beanie'];
+// v2.0 H4 slots besides the head (acc): player.wear = { eyes, neck, back, face, hand }. Shown on the ADULT only; kept while baby/child.
+const WEAR = { eyes: ['none', 'glasses', 'sunglasses'], neck: ['none', 'scarf', 'bowtie'], back: ['none', 'wings', 'cape'], face: ['none', 'heart', 'star'], hand: ['none', 'balloon'] };
+const H4 = { colors: ['white', 'pink', 'mint', 'butter', 'sky', 'lavender'],
+  colorsKo: { white: '찹쌀', pink: '분홍', mint: '민트', butter: '버터', sky: '하늘', lavender: '라벤더' },
+  hex: { white: '#f6f3ec', pink: '#ffceda', mint: '#c0ecd6', butter: '#ffecae', sky: '#c4e2ff', lavender: '#d8cefa' },
+  fromCustom: { mint: 'mint', peach: 'pink', sky: 'sky', lilac: 'lavender', lemon: 'butter', pink: 'pink', cocoa: 'butter', snow: 'white' }, // v1.7 body colours -> H4
+  fromChar: { 1: 'sky', 2: 'pink', 3: 'lavender', 4: 'butter', 5: 'mint', 6: 'white', 7: 'butter' } }; // presets 1-7 (no colour) -> H4
+const h4Color = pet => { if (!pet) return 'white'; if (H4.colors.includes(pet.color)) return pet.color;
+  const c = pet.custom && H4.fromCustom[pet.custom.color]; return c || H4.fromChar[pet.char] || 'white'; };
+function validWear(w, player) { const o = {}; w = w && typeof w === 'object' ? w : {};
+  for (const sl of Object.keys(WEAR)) o[sl] = WEAR[sl].includes(w[sl]) && (!player || ownKey(player, sl, w[sl])) ? w[sl] : 'none'; return o; }
+const wearItem = (player, it) => { if (WEAR[it.type]) player.wear = { ...validWear(player.wear), [it.type]: it.key }; else player[it.type] = it.key; };
 const BOTTOMS = ['none']; // TODO(하의): bottom slot placeholder - no bottom sprites yet (tops include black pants). Add bottom_* items + layering here later.
 const OLD_ITEMS = { hat_ribbon: 40, hat_crown: 80, cloth_blue: 50, cloth_pink: 50 }; // removed items: refunded on migration
 // traits per character (default max is 100 for everything)
@@ -104,6 +125,7 @@ function migrate(player) { // old saves: hat/clothes items are gone -> refund; a
   if (!HAIRS.includes(player.hair) || !ownKey(player, 'hair', player.hair)) player.hair = 'base';
   if (!OUTFITS.includes(player.outfit) || !ownKey(player, 'outfit', player.outfit)) player.outfit = 'base';
   if (!ACCS.includes(player.acc) || !ownKey(player, 'acc', player.acc)) player.acc = 'none'; // v1.4: head accessory (머리장식)
+  player.wear = validWear(player.wear, player); // v2.0 H4 slots
   if (!BOTTOMS.includes(player.bottom)) player.bottom = 'none'; // v1.8 placeholder
   if (!Number.isInteger(player.gachaPity) || player.gachaPity < 0) player.gachaPity = 0; // v1.5: 뽑기 pity counter
   if (!Number.isInteger(player.lotteryPity) || player.lotteryPity < 0) player.lotteryPity = 0; // v1.11 긁는 복권 pity
@@ -112,7 +134,8 @@ function migrate(player) { // old saves: hat/clothes items are gone -> refund; a
   else player.lotteryPending = { id: player.lotteryPending.id }; // ignore tampered coin amounts; claim uses the table
   if (!Array.isArray(player.redeemed)) player.redeemed = []; // v1.12 교환 코드: codes this save already used
   player.redeemed = player.redeemed.filter(k => typeof k === 'string' && k.length > 0 && k.length <= 24).slice(-80);
-  if (player.pet) { if ('custom' in player.pet) { const c = validCustom(player.pet.custom); if (c) player.pet.custom = c; else delete player.pet.custom; } // v1.7
+  if (player.pet) { player.pet.color = h4Color(player.pet); // v2.0: every pet is the H4 body; old preset/custom looks map to one of 6 colours (custom kept as-is)
+    if ('custom' in player.pet) { const c = validCustom(player.pet.custom); if (c) player.pet.custom = c; else delete player.pet.custom; } // v1.7
     if ('name' in player.pet) { const n = cleanName(player.pet.name); if (n) player.pet.name = n; else delete player.pet.name; } }
   delete player.wearing; }
 const validChar = c => Number.isInteger(+c) && +c >= 1 && +c <= NCHAR;
@@ -126,16 +149,17 @@ const cleanName = n => typeof n === 'string' ? n.replace(/[\u0000-\u001f<>]/g, '
 function setLook(player, o) { o = o || {}; const p = player.pet; // edit later (꾸미기 > 캐릭터): name + body; 성격 only for a fresh egg
   if ('name' in o) p.name = cleanName(o.name);
   if ('custom' in o) { const c = validCustom(o.custom); if (c) p.custom = c; else delete p.custom; }
+  if (H4.colors.includes(o.color)) p.color = o.color;
   if ('char' in o && validChar(o.char) && p.stage === 'egg') { const was = p.char; p.char = +o.char; if (was !== 4 && p.char === 4 && !p.richBonus) { p.richBonus = 1; addCoins(player, 30); } }
   return { msg: '캐릭터를 바꿨어요!' }; }
-function newPet(now, char, custom, name) {
+function newPet(now, char, custom, name, color) {
   const c = validCustom(custom), nm = cleanName(name);
-  return { ...(c ? { custom: c } : {}), ...(nm ? { name: nm } : {}), stage: 'egg', char: validChar(char) ? +char : 1 + Math.floor(Math.random() * NCHAR), bornAt: now, hatchedAt: null, lastUpdate: now, style: Math.floor(Math.random() * 6),
+  return { ...(c ? { custom: c } : {}), ...(nm ? { name: nm } : {}), color: H4.colors.includes(color) ? color : h4Color({ custom: c, char: validChar(char) ? +char : 0 }), stage: 'egg', char: validChar(char) ? +char : 1 + Math.floor(Math.random() * NCHAR), bornAt: now, hatchedAt: null, lastUpdate: now, style: Math.floor(Math.random() * 6),
     stats: { hunger: 80, happy: 80, energy: 80, clean: 80 }, sick: false, sleeping: false, zeroMin: 0,
     careScore: 0, cooldowns: {} };
 }
-function newPlayer(id, nickname, now, char, custom, name) {
-  const pl = { id, nickname, coins: 30, inventory: { snack: 1, medicine: 0 }, owned: [], hair: 'base', outfit: 'base', bottom: 'none', acc: 'none', gachaPity: 0, lotteryPity: 0, lotteryPending: null, redeemed: [], pet: newPet(now, char, custom, name), wins: 0 };
+function newPlayer(id, nickname, now, char, custom, name, color) {
+  const pl = { id, nickname, coins: 30, inventory: { snack: 1, medicine: 0 }, owned: [], hair: 'base', outfit: 'base', bottom: 'none', acc: 'none', wear: validWear(), gachaPity: 0, lotteryPity: 0, lotteryPending: null, redeemed: [], pet: newPet(now, char, custom, name, color), wins: 0 };
   if (pl.pet.char === 4) { pl.coins *= 2; pl.pet.richBonus = 1; } return pl;
 }
 function stepMinute(p, t) {
@@ -198,14 +222,14 @@ function act(player, action, arg, now) {
       const it = SHOP[arg]; if (!it) return '없는 상품'; if (it.gacha) return '뽑기에서만 나와요'; const price = priceOf(player, arg); if (player.coins < price) return '코인이 부족해요';
       if (it.type !== 'consumable' && player.owned.includes(arg)) return '이미 가지고 있어요';
       player.coins -= price;
-      if (it.type === 'consumable') player.inventory[arg] = (player.inventory[arg] || 0) + 1; else { player.owned.push(arg); player[it.type] = it.key; // auto-wear what you just bought
-        return { msg: it.name + ' 구매 완료! 바로 입었어요' + (['egg', 'baby'].includes(p.stage) ? ' (어린이부터 보여요)' : '') }; }
+      if (it.type === 'consumable') player.inventory[arg] = (player.inventory[arg] || 0) + 1; else { player.owned.push(arg); wearItem(player, it); // auto-wear what you just bought
+        return { msg: it.name + ' 구매 완료! 바로 입었어요' + (p.stage !== 'adult' ? ' (어른이 되면 보여요)' : '') }; }
       return { msg: it.name + ' 구매 완료!' };
     }
     case 'equip': { // arg: 'hair:pony' | 'outfit:base' | 'acc:crown' | 'acc:none'
-      const [type, key] = String(arg).split(':'); const list = type === 'hair' ? HAIRS : type === 'outfit' ? OUTFITS : type === 'acc' ? ACCS : null;
+      const [type, key] = String(arg).split(':'); const list = type === 'hair' ? HAIRS : type === 'outfit' ? OUTFITS : type === 'acc' ? ACCS : WEAR[type] || null;
       if (!list || !list.includes(key)) return '착용할 수 없어요'; if (!ownKey(player, type, key)) return '먼저 구매하세요';
-      player[type] = key; return { msg: '갈아입었어요!' };
+      if (WEAR[type]) player.wear = { ...validWear(player.wear, player), [type]: key }; else player[type] = key; return { msg: '갈아입었어요!' };
     }
     case 'gacha': return gacha(player);
     case 'gacha10': return gachaTen(player, typeof arg === 'function' ? arg : Math.random);
@@ -213,7 +237,7 @@ function act(player, action, arg, now) {
     case 'scratchClaim': return scratchClaim(player);
     case 'redeem': return redeem(player, arg, now);
     case 'look': return setLook(player, arg);
-    case 'restart': if (p.stage !== 'dead') return '아직 살아있어요'; { const o = arg && typeof arg === 'object' ? arg : {}; player.pet = newPet(now, 'char' in o ? o.char : p.char, 'custom' in o ? o.custom : p.custom, 'name' in o ? o.name : p.name); } return { msg: '새 알이 왔어요!' };
+    case 'restart': if (p.stage !== 'dead') return '아직 살아있어요'; { const o = arg && typeof arg === 'object' ? arg : {}; player.pet = newPet(now, 'char' in o ? o.char : p.char, 'custom' in o ? o.custom : p.custom, 'name' in o ? o.name : p.name, 'color' in o ? o.color : h4Color(p)); } return { msg: '새 알이 왔어요!' };
   }
   return '알 수 없는 행동';
 }
@@ -229,7 +253,7 @@ function gacha(player, rnd = Math.random) {
     else { const k = g.snack ? 'snack' : 'medicine', n = g.snack || g.medicine; player.inventory[k] = (player.inventory[k] || 0) + n; Object.assign(res, { name: SHOP[k].name + ' x' + n, item: k }); }
   } else { const k = pick(GACHA[rarity]), it = SHOP[k]; Object.assign(res, { name: it.name, item: k, key: it.key });
     if (player.owned.includes(k)) { const c = GACHA.dupRefund[rarity]; addCoins(player, c); Object.assign(res, { dup: true, coins: c }); }
-    else { player.owned.push(k); player[it.type] = it.key; res.isNew = true; } }
+    else { player.owned.push(k); wearItem(player, it); res.isNew = true; } }
   res.msg = `[${res.rarityKo}] ${res.name}` + (res.dup ? ` (중복! +${res.coins}코인)` : res.isNew ? ' 획득! 바로 썼어요' : ' 획득!');
   return res; }
 function gachaTen(player, rnd = Math.random) {
@@ -251,7 +275,7 @@ function gachaTen(player, rnd = Math.random) {
     const k = pick(GACHA[rarity]), it = SHOP[k];
     const res = { slot, rarity, rarityKo: RARITY_KO[rarity], name: it.name, item: k, key: it.key };
     if (player.owned.includes(k)) { const c = GACHA.dupRefund[rarity]; addCoins(player, c); res.dup = true; res.coins = c; }
-    else { player.owned.push(k); player[it.type] = it.key; res.isNew = true; }
+    else { player.owned.push(k); wearItem(player, it); res.isNew = true; }
     res.msg = `[${res.rarityKo}] ${res.name}` + (res.dup ? ` (중복! +${res.coins}코인)` : res.isNew ? ' 획득!' : '');
     return res;
   });
@@ -334,7 +358,7 @@ function scratchClaim(player) {
   const msg = d.tier === 'jackpot' ? `대박!! ${v.name} 당첨!` : d.item ? `${v.name} 당첨! 가방에 넣었어요` : `${v.name} 당첨!`;
   return { ...v, msg };
 }
-function publicPet(pl) { return { nickname: pl.nickname, custom: validCustom(pl.pet.custom), petName: cleanName(pl.pet.name), stage: pl.pet.stage, char: pl.pet.char, style: pl.pet.style, hair: pl.hair, outfit: pl.outfit, acc: pl.acc || 'none', sick: pl.pet.sick, sleeping: pl.pet.sleeping }; }
+function publicPet(pl) { return { nickname: pl.nickname, custom: validCustom(pl.pet.custom), petName: cleanName(pl.pet.name), stage: pl.pet.stage, char: pl.pet.char, style: pl.pet.style, hair: pl.hair, outfit: pl.outfit, acc: pl.acc || 'none', color: h4Color(pl.pet), wear: validWear(pl.wear), sick: pl.pet.sick, sleeping: pl.pet.sleeping }; }
 const POWER = { egg: 0.5, baby: 1, child: 1.5, adult: 2.2 }; // raid damage multiplier by growth stage
 const STAGES = ['egg', 'baby', 'child', 'adult', 'dead'];
 // Light sanity check of a client-sent pet snapshot (cheating is accepted; this only keeps values in range).
@@ -342,15 +366,15 @@ function sanitizeSnap(s, nickname) {
   s = s && typeof s === 'object' ? s : {}; const st = s.stats || {}, char = validChar(s.char) ? +s.char : 1, num = (v, k) => clamp(Number.isFinite(+v) ? +v : 0, maxOf(char, k));
   return { nickname: String(nickname || s.nickname || '손님').slice(0, 12), char, custom: validCustom(s.custom), petName: cleanName(s.petName), stage: STAGES.includes(s.stage) ? s.stage : 'egg',
     stats: { hunger: num(st.hunger, 'hunger'), happy: num(st.happy, 'happy'), energy: num(st.energy, 'energy'), clean: num(st.clean, 'clean') }, sick: !!s.sick, sleeping: !!s.sleeping,
-    hair: HAIRS.includes(s.hair) ? s.hair : 'base', outfit: OUTFITS.includes(s.outfit) ? s.outfit : 'base', acc: ACCS.includes(s.acc) ? s.acc : 'none', coins: clamp(Math.floor(+s.coins) || 0, COIN_CAP) };
+    hair: HAIRS.includes(s.hair) ? s.hair : 'base', outfit: OUTFITS.includes(s.outfit) ? s.outfit : 'base', acc: ACCS.includes(s.acc) ? s.acc : 'none', color: H4.colors.includes(s.color) ? s.color : h4Color({ custom: validCustom(s.custom), char }), wear: validWear(s.wear), coins: clamp(Math.floor(+s.coins) || 0, COIN_CAP) };
 }
-function snapOf(player) { const p = player.pet; return { nickname: player.nickname, char: p.char, custom: validCustom(p.custom), petName: cleanName(p.name), stage: p.stage, stats: { ...p.stats }, sick: p.sick, sleeping: p.sleeping, hair: player.hair || 'base', outfit: player.outfit || 'base', acc: player.acc || 'none', coins: player.coins || 0 }; }
+function snapOf(player) { const p = player.pet; return { nickname: player.nickname, char: p.char, custom: validCustom(p.custom), petName: cleanName(p.name), stage: p.stage, stats: { ...p.stats }, sick: p.sick, sleeping: p.sleeping, hair: player.hair || 'base', outfit: player.outfit || 'base', acc: player.acc || 'none', color: h4Color(p), wear: validWear(player.wear), coins: player.coins || 0 }; }
 // single-player minigames (v1.2): cheap energy, modest coins; server validates time + score range
 const MINI = { memory: { name: '짝맞추기', energy: 8, minMs: 6000, maxMs: 600000 }, pop: { name: '하트 팡팡', energy: 8, minMs: 29000, maxMs: 120000, maxScore: 90 } };
 function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'memory') return score >= 8 && score <= 200 ? Math.max(10, Math.min(25, 25 - (score - 8))) : 0; // score = moves (8 = perfect)
   if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(25, 10 + Math.floor((score - 5) / 3))) : 0; // score = hearts tapped
   return 0; }
-const api = { CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

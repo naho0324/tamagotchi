@@ -29,5 +29,8 @@ let n = 0; const root = path.join(__dirname, '../public/assets');
 for (const e of G.CUSTOM.eyes) { for (const st of ['egg', 'baby', 'child', 'adult']) assert.ok(fs.existsSync(`${root}/pets/${e}/${st}.png`), e + st);
   for (const st of ['child', 'adult']) for (const h of G.HAIRS) for (const o of G.OUTFITS) { const f = `${root}/outfits/${e}/${st}/${h}_${o}.png`; assert.ok(fs.existsSync(f), f); n++; } }
 assert.strictEqual(n, 1200);
-for (const a of G.ACCS) if (a !== 'none') assert.ok(fs.existsSync(`${root}/acc/${a}.png`), a);
+for (const a of G.ACCS) if (a !== 'none') assert.ok(fs.existsSync(`${root}/acc/${a}.png`) || fs.existsSync(`${root}/h4/items/${a}.png`), a);
+// v2.0 H4: every head accessory and slot item has an H4 icon + is drawn in h4data.json
+const H4D = JSON.parse(fs.readFileSync(`${root}/h4/h4data.json`, 'utf8'));
+for (const a of G.ACCS.concat(...Object.values(G.WEAR))) if (a !== 'none') { assert.ok(fs.existsSync(`${root}/h4/items/${a}.png`), 'h4 icon ' + a); assert.ok(H4D.stages.adult.anims.idle.items[a], 'h4 layer ' + a); }
 console.log('custom ok', n, 'sprites');

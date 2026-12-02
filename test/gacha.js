@@ -12,7 +12,7 @@ p.coins = 59; assert.strictEqual(G.act(p, 'gacha', null, now), '코인이 부족
 // rates: roll<5 legend, <30 rare, else common
 p.coins = 1000; let r = G.gacha(p, seq([0.5, 0.0])); assert.strictEqual(r.rarity, 'common'); assert.strictEqual(r.coins, 20); assert.strictEqual(p.coins, 1000 - 60 + 20);
 r = G.gacha(p, seq([0.1, 0.0])); assert.strictEqual(r.rarity, 'rare'); assert.strictEqual(r.item, 'acc_ribbon'); assert.ok(r.dup); assert.strictEqual(r.coins, 40); // owned ribbon -> refund
-r = G.gacha(p, seq([0.1, 0.05])); assert.strictEqual(r.item, 'acc_flower'); assert.ok(r.isNew); assert.strictEqual(p.acc, 'flower');
+r = G.gacha(p, seq([0.1, 1.5 / G.GACHA.rare.length])); assert.strictEqual(r.item, 'acc_flower'); assert.ok(r.isNew); assert.strictEqual(p.acc, 'flower');
 const c0 = p.coins; r = G.gacha(p, seq([0.01, 0])); assert.strictEqual(r.rarity, 'legend'); assert.strictEqual(r.rarityKo, '전설'); assert.ok(r.isNew); assert.strictEqual(p.acc, 'catears'); assert.strictEqual(p.coins, c0 - 60); assert.strictEqual(p.gachaPity, 0);
 r = G.gacha(p, seq([0.01, 0])); assert.ok(r.dup); assert.strictEqual(p.coins, c0 - 120 + 150);
 assert.strictEqual(G.act(p, 'equip', 'acc:catears', now).msg, '갈아입었어요!');

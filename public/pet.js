@@ -14,7 +14,7 @@ function drawGrid(ctx, rows, x0, y0, px, pal) {
 // Character sprites: assets/pets/<char 1-7>/<stage>.png
 const STAGES = ['egg', 'baby', 'child', 'adult'];
 const SPR = {};
-for (const c of [1, 2, 3, 4, 5, 6, 7, 'x1', 'x2', 'x3']) { SPR[c] = {}; for (const s of STAGES) { const im = new Image(); im.src = `assets/pets/${c}/${s}.png`; SPR[c][s] = im; } }
+if (!window.H4R) for (const c of [1, 2, 3, 4, 5, 6, 7, 'x1', 'x2', 'x3']) { SPR[c] = {}; for (const s of STAGES) { const im = new Image(); im.src = `assets/pets/${c}/${s}.png`; SPR[c][s] = im; } }
 // custom body (v1.7): look.custom = { eyes: 'x1'|'x2'|'x3', color } -> sprite folder = eyes, skin recolored from mint
 const SKIN = { mint: '#9ee8c0', peach: '#ffc9a8', sky: '#a8d8ff', lilac: '#d3b8ff', lemon: '#fff09a', pink: '#ffb8d6', cocoa: '#c89a78', snow: '#f2f2f2' };
 const lookKey = look => look && look.custom && /^x[123]$/.test(look.custom.eyes) ? look.custom.eyes : look && look.char;
@@ -75,6 +75,7 @@ function tinted(img, color, a) { // cached tinted copy (sick)
 // cx: center x, by: bottom y, size: target height in px
 function drawPet(ctx, cx, by, size, look, t = 0, opts = {}) {
   look = look || {}; const stage = look.stage || 'egg';
+  if (stage !== 'dead' && window.H4R) { H4R.draw(ctx, cx, by, size, look, t, opts); return; } // v2.0: every pet is the H4 찹쌀반달 (old sprites below are unused)
   if (stage === 'dead') { // gravestone
     const px = size / 18; const g = ['..OOOOOOOOOO....', '.OSSSSSSSSSSO...', 'OSSSSOOSSSSSSO..', 'OSSSOOOOSSSSSO..', 'OSSSSOOSSSSSSO..', 'OSSSSOOSSSSSSO..', 'OSSSSSSSSSSSSO..', 'OSSSSSSSSSSSSO..', 'OOOOOOOOOOOOOO..'];
     drawGrid(ctx, g, cx - 7 * px, by - 9 * px, px, { O: '#1d2557', S: '#c9c9d9' }); return;
