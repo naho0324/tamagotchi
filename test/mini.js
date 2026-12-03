@@ -2,7 +2,7 @@
 const { mk, wait, once, assert, G } = require('./lib');
 (async () => {
   assert(G.miniCoins('memory', 8) === 25 && G.miniCoins('memory', 15) === 18 && G.miniCoins('memory', 40) === 10 && G.miniCoins('memory', 7) === 0, 'memory coins 25..10 by moves, <8 invalid');
-  assert(G.miniCoins('pop', 0) === 5 && G.miniCoins('pop', 5) === 10 && G.miniCoins('pop', 50) === 25 && G.miniCoins('pop', 999) === 0, 'pop coins 5/10..25, impossible score 0');
+  assert(G.miniCoins('pop', 0) === 5 && G.miniCoins('pop', 5) === 10 && G.miniCoins('pop', 50) === 25 && G.miniCoins('pop', 95) === 40 && G.miniCoins('pop', 180) === 40 && G.miniCoins('pop', 181) === 0 && G.miniCoins('pop', 999) === 0, 'pop coins 5/10/25/40, cap 180, over-cap rejected');
   assert(G.miniCoins('pop', 3) === 5 && G.miniCoins('pop', -4) === 0, 'pop penalized score 3 still pays floor, negative rejected');
   assert(G.MINI.memory.energy === 8 && G.MINI.pop.energy === 8, 'energy cost 8');
   assert(G.POP.miss === 1 && G.POP.hit === 1 && G.POP.holes.length === 9, 'pop +1 hit / -1 miss, 9 holes');
@@ -21,6 +21,24 @@ const { mk, wait, once, assert, G } = require('./lib');
   assert(res.kind === 'miss' && s.hits === 1, 'just outside the hit radius is a miss');
   s = st(); s.hits = 8; G.popTap(s, 20, 20, 0); G.popTap(s, 20, 20, 1);
   assert(s.hits === 6 && G.miniCoins('pop', s.hits) === 10, 'coin payout uses the penalized score');
+  s = st(); s.hits = 5; s.holes = [{ i: 0, kind: 'bomb', until: 1000 }]; res = G.popTap(s, hole.x, hole.y, 100);
+  assert(res.kind === 'bomb' && res.delta === -2 && s.hits === 3, 'bomb tap is -2');
+  s = st(); s.hits = 1; s.holes = [{ i: 0, kind: 'bomb', until: 1000 }]; res = G.popTap(s, hole.x, hole.y, 100);
+  assert(res.kind === 'bomb' && s.hits === 0, 'bomb at 1 still floors at 0');
+  s = st(); s.hits = 4; s.holes = [{ i: 0, kind: 'bomb', until: 50 }];
+  assert(s.hits === 4, 'letting a bomb expire has no penalty');
+  res = G.popTap(s, hole.x, hole.y, 100);
+  assert(res.kind === 'miss' && s.hits === 3, 'tapping an expired bomb is a miss, not a bomb');
+  s = st(); s.hits = 2; s.holes = [{ i: 0, kind: 'gold', until: 1000 }]; res = G.popTap(s, hole.x, hole.y, 100);
+  assert(res.kind === 'gold' && res.delta === 5 && s.hits === 7, 'golden heart is +5');
+  assert(G.popKind(0) === 'bomb' && G.popKind(0.149) === 'bomb' && G.popKind(0.15) === 'gold' && G.popKind(0.219) === 'gold' && G.popKind(0.22) === 'heart' && G.popKind(0.99) === 'heart', 'kind thresholds 15% bomb / 7% gold');
+  assert(G.popLife(0, 0, 'gold') < G.popLife(0, 0, 'heart') && G.popLife(20000, 0, 'gold') < G.popLife(20000, 0, 'heart'), 'golden hearts are shorter-lived');
+  let seed = 20261203; const rng = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const n = 20000, counts = { bomb: 0, gold: 0, heart: 0 }; for (let i = 0; i < n; i++) counts[G.popKind(rng())]++;
+  assert(Math.abs(counts.bomb / n - G.POP.bombRate) < 0.015, 'seeded bomb rate ~15% (' + (counts.bomb / n).toFixed(3) + ')');
+  assert(Math.abs(counts.gold / n - G.POP.goldRate) < 0.012, 'seeded gold rate ~7% (' + (counts.gold / n).toFixed(3) + ')');
+  s = { hits: 0, holes: [], t0: 0, pops: [] }; const r2 = () => 0; // 0 -> first free hole, kind bomb
+  G.popSpawn(s, 100, r2); assert(s.holes.length === 1 && s.holes[0].kind === 'bomb', 'popSpawn can roll a bomb');
   const a = mk('미니'); await once(a, 'connect'); await wait(200);
   a.emit('m:start', 'memory'); await once(a, 'm:go'); assert(a.applied.some(d => d.energy === -8), 'start costs 8 energy');
   a.emit('m:end', { game: 'memory', score: 8 }); let r = await once(a, 'm:result'); assert(r.coins === 0, 'instant finish pays nothing');
