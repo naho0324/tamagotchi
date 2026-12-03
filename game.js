@@ -398,5 +398,13 @@ function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(40, 10 + Math.floor((score - 5) / 3))) : 0; // hearts + gold - bombs - misses, min 0; lucky cap 40
   return 0; }
 const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+// v2.x raid bosses: the boss is random each raid. Per-boss clears live in the save (player.raid.clr = { bossId: 1 쉬움 | 2 보통 | 3 어려움 }); the client mirrors it in its snapshot (rclr) so the server can pay each boss's first-clear bonus once.
+const RAID_BOSSES = ['mongu', 'budeul', 'cookie', 'meche', 'dogi'];
+const RAID_RANK = { easy: 1, normal: 2, hard: 3 };
+function cleanClr(c) { const o = {}; if (c && typeof c === 'object') for (const k of RAID_BOSSES) { const v = Math.floor(+c[k]); if (v >= 1 && v <= 3) o[k] = v; } return o; }
+const raidClr = player => cleanClr(player && player.raid && player.raid.clr);
+function raidClear(player, id, diff) { const r = RAID_RANK[diff]; if (!r || !RAID_BOSSES.includes(id)) return false; // true = first 보통+ clear of this boss
+  const clr = raidClr(player), first = r >= RAID_RANK.normal && (clr[id] || 0) < RAID_RANK.normal; clr[id] = Math.max(clr[id] || 0, r); player.raid = { ...(player.raid || {}), clr }; return first; }
+Object.assign(api, { RAID_BOSSES, RAID_RANK, cleanClr, raidClr, raidClear });
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);

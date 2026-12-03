@@ -25,7 +25,7 @@ function tickSim() { if (!S) return; G.update(S, Date.now());
   if (prevStage === 'child' && S.pet.stage === 'adult') toast('어른이 됐어요! 이제 액세서리가 보여요 ✨');
   const ev = EVOLVE[prevStage + '>' + S.pet.stage]; if (ev) h4Play({ clip: ev });
   prevStage = S.pet.stage; save(); }
-function sendSnap() { if (S && socket && socket.connected) socket.emit('snap', G.snapOf(S)); }
+function sendSnap() { if (S && socket && socket.connected) socket.emit('snap', { ...G.snapOf(S), rclr: G.raidClr(S) }); } // rclr = raid clear record (boss unlocks)
 // backup code = "TG1." + base64(UTF-8 JSON of the save)
 const encodeSave = p => 'TG1.' + btoa(unescape(encodeURIComponent(JSON.stringify(p))));
 function decodeSave(code) { try { const c = String(code).trim().replace(/\s+/g, ''); if (!c.startsWith('TG1.')) return null;
@@ -596,18 +596,20 @@ $('#r-skill').addEventListener('pointerdown', e => { e.preventDefault(); rAct('s
 $('#raid-btn').onclick = () => { socket.emit('plaza:leave'); socket.emit('v:cancel'); show('raid'); RD = null; rcv.classList.add('hidden'); $('#raid .raid-act').classList.add('hidden'); $('#r-lobby').classList.remove('hidden'); sendSnap(); socket.emit('r:join'); };
 $('#r-back').onclick = () => { socket.emit('r:leave'); RD = null; enterPlaza(); };
 $('#r-start').onclick = () => socket.emit('r:start');
-const DIFF_KO = { easy: '쉬움', normal: '보통', hard: '어려움' };
-document.querySelectorAll('#r-diff button').forEach(b => b.onclick = () => socket.emit('r:diff', b.dataset.d));
+function renderRaidInfo() { if (!renderRaidInfo.pre) { renderRaidInfo.pre = 1; G.RAID_BOSSES.forEach(id => id !== 'mongu' && RaidBoss.preload(id)); } const mine = G.raidClr(S), left = G.RAID_BOSSES.filter(id => (mine[id] || 0) < 2).length;
+  $('#r-boss-info').textContent = '👑 보스는 시작할 때 랜덤! 몽꾸 · 부들 · 쿠키 · 메체 · 독이 중 하나' + (left ? ` · 아직 첫 클리어(보통+) 못 한 보스 ${left}마리: 보너스 🪙 + 칭호` : ' · 모든 보스 첫 클리어 완료!') + ' · 보상·⚡는 보스마다 달라요'; }
 function renderRaidLobby(l) {
+  renderRaidInfo();
   document.querySelectorAll('#r-diff button').forEach(b => { b.classList.toggle('sel', b.dataset.d === l.diff); b.disabled = l.host !== socket.id; });
   const pl = $('#r-players'); pl.innerHTML = '';
   l.players.forEach(p => { const d = document.createElement('div'); d.className = 'item';
     d.innerHTML = `<span>${p.nickname}${p.sid === socket.id ? ' (나)' : ''} <small>${STAGE_KO[p.stage] || ''} ⚔️ x${p.pow} ❤️${p.hp || 100}</small></span><span>${p.sid === l.host ? '👑 방장' : ''}</span>`; pl.appendChild(d); });
   $('#r-start').classList.toggle('hidden', l.host !== socket.id || l.state !== 'lobby');
-  $('#r-info').textContent = l.state === 'playing' ? '레이드 진행 중...' : l.countdown ? `${l.countdown}초 후 자동 시작!` : (l.players.length < 2 ? '동료를 기다리는 중 · 혼자서도 도전할 수 있어요' : '') + ` · 난이도: ${DIFF_KO[l.diff] || '보통'} (⚡${l.cost})` + (l.host === socket.id ? ' (방장이 선택)' : ' (방장이 고르는 중)');
+  $('#r-info').textContent = l.state === 'playing' ? '레이드 진행 중...' : l.countdown ? `${l.countdown}초 후 자동 시작!` : (l.players.length < 2 ? '동료를 기다리는 중 · 혼자서도 도전할 수 있어요' : '') + ` · 난이도: ${DIFF_KO[l.diff] || '보통'} (⚡${l.cost})` + (l.host === socket.id ? ' (방장이 난이도 선택)' : ' (방장이 고르는 중)');
 }
 function rPredict(me) { const c = RD.cfg; // same movement rules as raid.js
-  if (rkeys.l) me.x -= c.SPEED; if (rkeys.r) me.x += c.SPEED; if (rkeys.u) me.y -= c.SPEED * 0.7; if (rkeys.d) me.y += c.SPEED * 0.7;
+  const mp = RD.cur && RD.cur.p.find(q => q[0] === socket.id), sp = mp && mp[8] > 0 ? 0 : mp && mp[9] > 0 ? c.SPEED * 0.5 : c.SPEED; // 붙잡힘: stuck · 끈적/졸림: half speed
+  if (rkeys.l) me.x -= sp; if (rkeys.r) me.x += sp; if (rkeys.u) me.y -= sp * 0.7; if (rkeys.d) me.y += sp * 0.7;
   me.x = Math.max(16, Math.min(c.W - 16, me.x)); me.y = Math.max(c.GY0, Math.min(c.GY1, me.y)); }
 function heart(c, x, y, s, col) { c.fillStyle = col; const g = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
   g.forEach((r, j) => { for (let i = 0; i < 7; i++) if (r[i] === 'X') c.fillRect(x + (i - 3.5) * s, y + (j - 3) * s, s, s); }); }
@@ -634,16 +636,23 @@ function star(c, x, y, s, col) { c.fillStyle = col; const g = ['..X..', '..X..',
   g.forEach((r, j) => { for (let i = 0; i < 5; i++) if (r[i] === 'X') c.fillRect(x + (i - 2.5) * s, y + (j - 2.5) * s, s, s); }); }
 function drawRaid(t) {
   const c = rc; if (!RD || !RD.cur) return; const st = RD.cur, now = performance.now();
-  const [bx0, bhp, bmax, enr, flinch] = st.b;
+  const [bx0, bhp, bmax, enr, flinch, byS, faceS, animS, sayS, walkS, tiredS] = st.b, nb = RD.boss && RD.boss !== 'mongu', dtk = Math.min(3, (now - RD.tAt) / 33);
+  if (flinch > (RD.prevFl || 0)) RD.hitAt = now; RD.prevFl = flinch;
   // dramatic purple sky
   const g = c.createLinearGradient(0, 0, 0, 200); g.addColorStop(0, enr ? '#2a0c2e' : '#1e1442'); g.addColorStop(1, enr ? '#6a2050' : '#5b3a8c'); c.fillStyle = g; c.fillRect(0, 0, 480, 200);
   c.fillStyle = enr ? '#4a1838' : '#3a2866'; for (const [x, y, w] of [[0, 40, 120], [30, 30, 60], [360, 55, 120], [400, 45, 50], [180, 20, 90]]) c.fillRect((x + t / 80) % 560 - 60, y, w, 10);
   c.fillStyle = '#fff'; for (let i = 0; i < 18; i++) { const x = (i * 97) % 480, y = (i * 53) % 150; if ((t / 300 + i) % 4 < 2) c.fillRect(x, y, 2, 2); }
   c.fillStyle = '#4a5a6a'; c.fillRect(0, 175, 480, 125); c.fillStyle = '#6a5a70'; c.fillRect(0, 200, 480, 100); c.fillStyle = '#1d2557'; c.fillRect(0, 198, 480, 2);
   // boss: interpolate x
-  RD.bx = RD.bx == null ? bx0 : RD.bx + (bx0 - RD.bx) * 0.25; const bx = RD.bx, by = 150;
-  // magic circle
-  c.save(); c.translate(bx, by + 6); c.scale(1, 0.28); for (let k = 0; k < 3; k++) { c.strokeStyle = k === 1 ? '#ffd2f0' : '#ff5fc8'; c.lineWidth = k === 1 ? 2 : 4; c.globalAlpha = 0.6 + 0.3 * Math.sin(t / 200 + k);
+  RD.bx = RD.bx == null ? bx0 : RD.bx + (bx0 - RD.bx) * 0.25; const bx = RD.bx; let by = 150;
+  if (nb) { RD.by = RD.by == null ? byS : RD.by + (byS - RD.by) * 0.35; by = RD.by; }
+  // magic circle (몽꾸 only)
+  if (nb) { // 부들·쿠키·메체·독이: v3 sprite animation (right-facing strips, mirrored when facing left)
+    if (RD.dead != null) RaidBoss.defeat(c, { id: RD.boss, x: bx, y: by, face: faceS, ms: now - RD.dead });
+    else RaidBoss.drawBoss(c, { id: RD.boss, x: bx, y: by, face: faceS, anim: animS, walk: walkS, flinch, enr, tired: tiredS, now, dt: dtk, hitMs: RD.hitAt != null ? now - RD.hitAt : null });
+    if (tiredS) { c.font = '14px sans-serif'; c.textAlign = 'center'; c.fillText('💫', bx + 34, by - 100 + Math.sin(t / 120) * 3); c.textAlign = 'left'; }
+    if (sayS > 0 && RD.say) RaidBoss.bubble(c, bx + (faceS ? 8 : -8), by - 132, RD.say, Math.min(1, sayS / 8));
+  } else { c.save(); c.translate(bx, by + 6); c.scale(1, 0.28); for (let k = 0; k < 3; k++) { c.strokeStyle = k === 1 ? '#ffd2f0' : '#ff5fc8'; c.lineWidth = k === 1 ? 2 : 4; c.globalAlpha = 0.6 + 0.3 * Math.sin(t / 200 + k);
     c.beginPath(); c.arc(0, 0, 60 + k * 14 + Math.sin(t / 300) * 3, 0, 7); c.stroke(); } c.restore(); c.globalAlpha = 1;
   if (BOSS.complete && BOSS.width) {
     const bh = 122, bw = bh * BOSS.width / BOSS.height, bob = Math.sin(t / 380) * 4, shake = flinch ? (Math.random() - 0.5) * 6 : 0;
@@ -653,9 +662,9 @@ function drawRaid(t) {
     if (flinch > 2 && Math.floor(t / 60) % 2) { c.globalAlpha = 0.3; c.drawImage(tinted(BOSS, '#ffffff', 0.8), -bw / 2, -bh, bw, bh); c.globalAlpha = 1; }
     if (enr) { c.font = '16px sans-serif'; c.fillText('💢', 22, -bh + 30); }
     c.restore();
-  }
+  } }
   // HP bar
-  c.fillStyle = '#fff'; c.font = '12px Galmuri11, monospace'; c.textAlign = 'center'; c.fillText(`몽꾸 HP [${RD.diffName || '보통'}]` + (enr ? ' · 분노!' : ''), 240, 14); c.textAlign = 'left';
+  c.fillStyle = '#fff'; c.font = '12px Galmuri11, monospace'; c.textAlign = 'center'; c.fillText(`${RD.bossName || '몽꾸'} HP [${RD.diffName || '보통'}]` + (enr ? ' · 분노!' : '') + (tiredS ? ' · 지침! 피해 ×1.5' : ''), 240, 14); c.textAlign = 'left';
   c.fillStyle = '#1d2557'; c.fillRect(98, 18, 284, 12); c.fillStyle = '#5a2a4a'; c.fillRect(100, 20, 280, 8); c.fillStyle = enr ? '#ff3050' : '#f25a7a'; c.fillRect(100, 20, 280 * bhp / bmax, 8);
   // bombs: warning shadow then heart falls
   for (const [x, y, tt, mx] of st.m) {
@@ -678,10 +687,11 @@ function drawRaid(t) {
       c.strokeStyle = 'rgba(255,80,100,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(ex, ey); c.lineTo(sx, 198); c.moveTo(ex + 16, ey); c.lineTo(sx, 198); c.stroke(); } }
   // players (sorted by y)
   const dt = (now - RD.tAt) / 33;
-  const ents = st.p.map(([sid, x, y, hp, alive, sk, inv, mhp]) => {
+  if (nb) RaidBoss.drawHz(c, st.z || [], { now, dt: dtk, bx }, 'floor');
+  const ents = st.p.map(([sid, x, y, hp, alive, sk, inv, mhp, stun, slow]) => {
     let d = RD.disp[sid] || (RD.disp[sid] = { x, y });
     if (sid === socket.id) { d.x = RD.pred.x; d.y = RD.pred.y; } else { d.x += (x - d.x) * 0.3; d.y += (y - d.y) * 0.3; }
-    return { sid, hp, alive, inv, d, mhp: mhp || 100 };
+    return { sid, hp, alive, inv, d, mhp: mhp || 100, stun, slow };
   }).sort((a, b) => a.d.y - b.d.y);
   for (const e of ents) { const look = RD.looks[e.sid] || {}, stage = ['egg', 'dead'].includes(look.stage) || !look.stage ? 'baby' : look.stage;
     const sz = stage === 'baby' ? 34 : stage === 'child' ? 44 : 52;
@@ -689,14 +699,22 @@ function drawRaid(t) {
     drawPet(c, e.d.x, e.d.y, sz, { ...look, stage, sick: !e.alive, sleeping: false }, t + e.d.x * 7, { walking: e.alive });
     c.globalAlpha = 1;
     if (!e.alive) { c.font = '14px sans-serif'; c.fillText('😵', e.d.x - 8, e.d.y - sz - 2); }
+    if (e.alive && e.stun > 0) { c.font = '14px sans-serif'; c.fillText('💫', e.d.x - 8, e.d.y - sz - 2); }
+    if (e.alive && e.slow > 0) { c.fillStyle = 'rgba(190,120,255,.45)'; c.beginPath(); c.ellipse(e.d.x, e.d.y + 1, 20, 6, 0, 0, 7); c.fill(); c.fillStyle = '#e6d4ff'; c.font = '9px Galmuri9, monospace'; c.fillText('느려요', e.d.x - 12, e.d.y - sz - 2); }
     c.fillStyle = '#1d2557'; c.fillRect(e.d.x - 17, e.d.y + 3, 34, 6); c.fillStyle = e.hp > e.mhp * 0.3 ? '#7cd97a' : '#f25a5a'; c.fillRect(e.d.x - 16, e.d.y + 4, 32 * e.hp / e.mhp, 4);
     c.font = '9px Galmuri9, monospace'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#fff'; c.strokeText(`${Math.ceil(e.hp)}/${e.mhp}`, e.d.x, e.d.y + 30); c.fillStyle = "#1d2557"; c.fillText(`${Math.ceil(e.hp)}/${e.mhp}`, e.d.x, e.d.y + 30); c.textAlign = 'left';
     c.font = '10px Galmuri9, monospace'; c.textAlign = 'center'; c.fillStyle = e.sid === socket.id ? '#ffd2e0' : '#fff'; c.fillText((look.nickname || '') + (e.sid === socket.id ? '(나)' : ''), e.d.x, e.d.y + 19); c.textAlign = 'left';
   }
+  if (nb) RaidBoss.drawHz(c, st.z || [], { now, dt: dtk, bx }, 'air');
   // stars (extrapolated)
   for (const [, x, y, vy, big] of st.s) { const yy = y + vy * dt; star(c, x, yy, big ? 4 : 2.2, big ? '#ffe14a' : '#fff59a'); if (big) { c.globalAlpha = .4; star(c, x, yy + 14, 3, '#ffb8e0'); c.globalAlpha = 1; } }
   for (const [x, y, vx, vy] of st.f) frog(c, x + vx * dt, y + vy * dt, t);
-  if (RD.startAt && now - RD.startAt < 1500) { c.fillStyle = '#fff'; c.font = '22px Galmuri11, monospace'; c.textAlign = 'center'; c.fillText('몽꾸가 나타났다!', 240, 110); c.textAlign = 'left'; }
+  if (RD.startAt && now - RD.startAt < 1500) { c.fillStyle = '#fff'; c.font = '22px Galmuri11, monospace'; c.textAlign = 'center'; c.fillText(`${RD.bossName || '몽꾸'}가 나타났다!`, 240, 110); c.textAlign = 'left'; }
+  if (nb) { const a0 = animS && animS[0]; if (a0 === 5 && RD.prevA !== 5) RD.spAt = now; RD.prevA = a0; // special attack callout
+    if (RD.spAt != null && now - RD.spAt < 1600 && RD.spName) { const k = Math.min(1, (now - RD.spAt) / 150), fade = Math.min(1, (1600 - (now - RD.spAt)) / 300);
+      c.save(); c.globalAlpha = 0.85 * fade; c.fillStyle = '#c2184a'; c.fillRect(0, 44, 480, 26); c.fillStyle = '#ffd2e0'; c.fillRect(0, 44, 480, 2); c.fillRect(0, 68, 480, 2);
+      c.globalAlpha = fade; c.fillStyle = '#fff'; c.font = `${Math.round(14 + 6 * k)}px Galmuri11, monospace`; c.textAlign = 'center'; c.fillText(RD.spName, 240, 63); c.restore(); } }
+  if (RD.dead != null) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, 480, 300); }
 }
 function raidTick() { // fixed-step local prediction for own pet
   if (!RD || !RD.cur) return; const now = performance.now(); RD.acc += Math.min(250, now - (RD.lastT || now)); RD.lastT = now;
@@ -709,15 +727,21 @@ function kickedToPlaza(m) { toast(m); RD = null; SN = null; BK = null; enterPlaz
 function bindRaid() {
   socket.on('r:kicked', kickedToPlaza); socket.on('s:kicked', kickedToPlaza); socket.on('v:kicked', m => { $('#match-status').textContent = m; });
   socket.on('r:lobby', l => { if (!$('#raid').classList.contains('hidden') && !RD) renderRaidLobby(l); });
-  socket.on('r:start', d => { if (d.cheer) toast('애교쟁이의 응원! 모두 공격력 +10% 📣'); RD = { diffName: d.diffName, cur: null, looks: d.looks, cfg: d.cfg, disp: {}, pred: { x: 240, y: 255 }, acc: 0, lastT: 0, skLocal: 0, tAt: 0, bx: null, startAt: performance.now(), init: false };
+  socket.on('r:start', d => { if (d.cheer) toast('애교쟁이의 응원! 모두 공격력 +10% 📣'); RD = { boss: d.boss || 'mongu', bossName: d.bossName || '몽꾸', spName: d.spName, say: '네가 뭘 할수 있지', diffName: d.diffName, cur: null, looks: d.looks, cfg: d.cfg, disp: {}, pred: { x: 240, y: 255 }, acc: 0, lastT: 0, skLocal: 0, tAt: 0, bx: null, startAt: performance.now(), init: false };
+    if (RD.boss !== 'mongu') RaidBoss.preload(RD.boss);
     Object.keys(rkeys).forEach(k => rkeys[k] = rKey[k] = rPad[k] = false); $('#r-lobby').classList.add('hidden'); rcv.classList.remove('hidden'); $('#raid .raid-act').classList.remove('hidden'); });
   socket.on('r:state', st => { if (!RD) return; RD.cur = st; RD.tAt = performance.now(); $('#r-time').textContent = `⏱ ${Math.floor(st.t / 60)}:${String(st.t % 60).padStart(2, '0')}`;
     const me = st.p.find(q => q[0] === socket.id); if (!me) return; const [, sx, sy, , , sk] = me, P = RD.pred;
     if (!RD.init || Math.hypot(sx - P.x, sy - P.y) > 40) { P.x = sx; P.y = sy; RD.init = true; } else { P.x += (sx - P.x) * 0.08; P.y += (sy - P.y) * 0.08; }
     RD.skLocal = Math.max(sk, Math.min(RD.skLocal, sk + 3)); });
-  socket.on('r:end', d => { RD = null; $('#end-title').textContent = (d.win ? '👑 몽꾸 격파!' : '😢 레이드 실패...') + ` (${d.diff})`;
-    $('#end-msg').textContent = (d.win ? '모두 함께 승리했어요!' : `몽꾸 HP ${d.hp}/${d.max} 남음`) + ` · +${d.coins || 0} 코인, 에너지 -${d.energy || 0}`;
-    $('#end-modal').classList.remove('hidden'); });
+  socket.on('r:end', d => { const bn = d.bossName || '몽꾸', fin = () => { RD = null;
+      let extra = '', DK = ['', 'easy', 'normal', 'hard'][d.clear] || ''; // record the clear in the save (unlocks the next boss when 보통+)
+      if (d.win && DK && d.boss) { G.raidClear(S, d.boss, DK);
+        if (d.first && d.bonus) extra += ` · 🎁 첫 클리어 보너스 +${d.bonus}🪙` + (d.title ? ` · 칭호「${d.title}」` : ''); save(); sendSnap(); }
+      $('#end-title').textContent = (d.win ? `👑 ${bn} 격파!` : '😢 레이드 실패...') + ` (${d.diff})`;
+      $('#end-msg').textContent = (d.win ? '모두 함께 승리했어요!' : `${bn} HP ${d.hp}/${d.max} 남음`) + ` · +${d.coins || 0} 코인, 에너지 -${d.energy || 0}` + extra;
+      $('#end-modal').classList.remove('hidden'); };
+    if (d.win && RD && RD.boss !== 'mongu' && RD.cur) { RD.dead = performance.now(); setTimeout(fin, 1900); } else fin(); }); // new bosses play their defeat animation first
 }
 function bindSocket() {
   bindRaid();

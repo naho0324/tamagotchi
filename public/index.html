@@ -81,7 +81,7 @@
   <!-- RAID -->
   <section id="raid" class="screen hidden">
     <div class="topbar"><button id="r-back" class="small">← 나가기</button><b>보스 레이드</b><span id="r-time"></span></div>
-    <div id="r-lobby" class="box lobby"><h3>몽꾸 레이드 대기실</h3><img src="assets/boss/monggu.png" class="boss-pre" alt="몽꾸"><div id="r-diff" class="diff-row"><button data-d="easy">🌱 쉬움<small>🪙30 · ⚡15</small></button><button data-d="normal">⭐ 보통<small>🪙60 · ⚡20</small></button><button data-d="hard">🔥 어려움<small>🪙120 · ⚡30</small></button></div><div id="r-players"></div><p id="r-info" class="hint"></p>
+    <div id="r-lobby" class="box lobby"><h3 id="r-title">보스 레이드 대기실</h3><p id="r-boss-info" class="hint"></p><div id="r-diff" class="diff-row"><button data-d="easy">🌱 쉬움<small>🪙30 · ⚡15</small></button><button data-d="normal">⭐ 보통<small>🪙60 · ⚡20</small></button><button data-d="hard">🔥 어려움<small>🪙120 · ⚡30</small></button></div><div id="r-players"></div><p id="r-info" class="hint"></p>
       <button id="r-start" class="big b-pink">레이드 시작</button></div>
     <canvas id="rCv" width="480" height="300" class="hidden"></canvas>
     <div class="pad-row" id="raid-pad-row">
@@ -158,5 +158,5 @@
 <div id="end-modal" class="modal hidden"><div class="box"><h2 id="end-title"></h2><p id="end-msg"></p><button class="big b-green" id="end-ok">확인</button></div></div>
 <div id="toast"></div>
 <script src="/socket.io/socket.io.js"></script>
-<script src="codes.js"></script><script src="game.js?v=popgold"></script><script src="h4.js?v=2"></script><script src="pet.js?v=h4"></script><script src="dpad.js"></script><script src="app.js?v=popgold"></script>
+<script src="codes.js"></script><script src="game.js?v=raidbosses"></script><script src="h4.js?v=2"></script><script src="pet.js?v=h4"></script><script src="dpad.js"></script><script src="raidboss.js?v=1"></script><script src="app.js?v=raidbosses"></script>
 </body></html>

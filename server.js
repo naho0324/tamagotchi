@@ -45,8 +45,11 @@ function makeRoom() {
   room.snake = new SnakeLobby(io, results => {
     for (const r of results) { const so = sock(r.sid); if (so) { if (!r.left && r.coins) r.coins = apply(so, { coins: r.coins }).coins; so.emit('s:end', results); } }
   }, 'snake:' + code);
-  room.raid = new RaidLobby(io, (win, results, diff, hp, max) => {
-    for (const r of results) { const so = sock(r.sid); if (so) { if (!r.left && r.coins) r.coins = apply(so, { coins: r.coins }).coins; so.emit('r:end', { win, diff, hp, max, results, energy: r.energy, coins: r.coins }); } }
+  room.raid = new RaidLobby(io, (win, results, diff, hp, max, info = {}) => {
+    for (const r of results) { const so = sock(r.sid); if (so) { if (!r.left && r.coins) r.coins = apply(so, { coins: r.coins }).coins;
+      if (r.first && r.bonus) apply(so, { coins: r.bonus }); // first clear of a boss on 보통+: one-off bonus (+ 칭호; the client records the clear)
+      if (r.clear && so.snap) so.snap.rclr = G.cleanClr({ ...so.snap.rclr, [info.boss]: Math.max((so.snap.rclr || {})[info.boss] || 0, r.clear) }); // keep the server's view in step
+      so.emit('r:end', { win, diff, hp, max, results, energy: r.energy, coins: r.coins, boss: info.boss, bossName: info.bossName, clear: r.clear, first: r.first, bonus: r.bonus, title: r.title }); } }
   }, 'raid:' + code);
   room.breakout = new BreakoutLobby(io, results => {
     for (const r of results) { const so = sock(r.sid); if (so) { if (!r.left && r.coins) r.coins = apply(so, { coins: r.coins }).coins; so.emit('bk:end', results.map(q => q.sid === r.sid ? r : q)); } }
@@ -84,7 +87,7 @@ io.use((socket, next) => { const u = resolvePlayer(socket.handshake); if (!u) re
 io.on('connection', socket => {
   const room = () => rooms.get(socket.roomCode);
   const need = (cb) => { const r = room(); if (!r) { socket.emit('toast', '먼저 방에 들어가세요'); cb && cb({ ok: false }); } return r; };
-  socket.on('snap', s => { socket.snap = G.sanitizeSnap(s, socket.user.nickname); const r = room(), e = r && r.members.get(socket.id); if (e) Object.assign(e, look(socket)); });
+  socket.on('snap', s => { socket.snap = G.sanitizeSnap(s, socket.user.nickname); socket.snap.rclr = G.cleanClr(s && s.rclr); const r = room(), e = r && r.members.get(socket.id); if (e) Object.assign(e, look(socket)); });
   socket.on('room:create', (cb) => { if (typeof cb !== 'function') return; if (!socket.snap) return cb({ ok: false, msg: '펫 정보가 없어요' });
     const r = makeRoom(); enterRoom(socket, r); cb({ ok: true, code: r.code, count: r.members.size }); });
   socket.on('room:join', (code, cb) => { if (typeof cb !== 'function') return; if (!socket.snap) return cb({ ok: false, msg: '펫 정보가 없어요' });
