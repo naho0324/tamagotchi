@@ -6,7 +6,7 @@
 (function (root) {
   const H4R = { data: null, ready: false };
   const cache = new Map(); let dec = [], ddec = [];
-  fetch('assets/h4/h4data.json').then(r => r.json()).then(d => { H4R.data = d; dec = new Array(d.frames.length); ddec = new Array(d.diffs.length); H4R.ready = true; }).catch(e => console.warn('h4 data', e));
+  fetch('assets/h4/h4data.json?v=ears').then(r => r.json()).then(d => { H4R.data = d; dec = new Array(d.frames.length); ddec = new Array(d.diffs.length); H4R.ready = true; }).catch(e => console.warn('h4 data', e));
   const AL = () => H4R.data.alphabet;
   function frameGrid(i) { // -> Int16Array(40*64), -1 empty, else palette slot
     if (dec[i]) return dec[i]; const D = H4R.data, [W, Hh] = D.grid, g = new Int16Array(W * Hh).fill(-1), s = D.frames[i];
