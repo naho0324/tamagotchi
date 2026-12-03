@@ -118,8 +118,9 @@ io.on('connection', socket => {
   socket.on('m:start', game => { const M = G.MINI[game]; if (!M) return; const e = canPlay(socket, M.energy); if (e) return socket.emit('m:denied', e);
     socket.mini = { game, t: Date.now() }; apply(socket, { energy: -M.energy }); socket.emit('m:go', { game }); });
   socket.on('m:end', d => { const m = socket.mini; socket.mini = null; if (!m || !d || d.game !== m.game) return; const M = G.MINI[m.game], dt = Date.now() - m.t;
-    let coins = dt >= M.minMs && dt <= M.maxMs ? G.miniCoins(m.game, d.score) : 0; if (coins) coins = apply(socket, { coins }).coins;
-    socket.emit('m:result', { game: m.game, score: Math.floor(+d.score) || 0, coins, energy: M.energy }); });
+    const score = Math.max(0, Math.floor(+d.score) || 0);
+    let coins = dt >= M.minMs && dt <= M.maxMs ? G.miniCoins(m.game, score) : 0; if (coins) coins = apply(socket, { coins }).coins;
+    socket.emit('m:result', { game: m.game, score, coins, energy: M.energy }); });
   socket.on('m:quit', () => { socket.mini = null; });
   // snake + raid (one lobby each per room)
   const joinLobby = (lob, cost, kick) => { const r = need(); if (!r) return socket.emit(kick, '먼저 방에 들어가세요');

@@ -370,11 +370,33 @@ function sanitizeSnap(s, nickname) {
 }
 function snapOf(player) { const p = player.pet; return { nickname: player.nickname, char: p.char, custom: validCustom(p.custom), petName: cleanName(p.name), stage: p.stage, stats: { ...p.stats }, sick: p.sick, sleeping: p.sleeping, hair: player.hair || 'base', outfit: player.outfit || 'base', acc: player.acc || 'none', color: h4Color(p), wear: validWear(player.wear), coins: player.coins || 0 }; }
 // single-player minigames (v1.2): cheap energy, modest coins; server validates time + score range
-const MINI = { memory: { name: '짝맞추기', energy: 8, minMs: 6000, maxMs: 600000 }, pop: { name: '하트 팡팡', energy: 8, minMs: 29000, maxMs: 120000, maxScore: 90 } };
+const MINI = { memory: { name: '짝맞추기', energy: 8, minMs: 6000, maxMs: 600000 }, pop: { name: '하트 팡팡', energy: 8, minMs: 29000, maxMs: 120000, maxScore: 180 } };
+// 하트 팡팡: 9 holes. heart +1, gold +5, bomb -2 (letting a bomb expire is safe). Miss (empty space / empty hole) -1. Score never < 0.
+// Spawns replace a normal heart: bomb 15%, gold 7%, else heart. Gold is shorter-lived. maxScore 180 covers a very lucky golden run; 78 max spawns * 5 is rejected as cheat.
+const POP = { hitR: 40, hit: 1, miss: 1, bomb: 2, gold: 5, bombRate: 0.15, goldRate: 0.07, goldLife: 0.55, flashMs: 180, popMs: 600,
+  holes: [...Array(9)].map((_, i) => ({ x: 100 + (i % 3) * 140, y: 70 + Math.floor(i / 3) * 85 })) };
+function popKind(u) { u = u == null ? Math.random() : +u; if (u < POP.bombRate) return 'bomb'; if (u < POP.bombRate + POP.goldRate) return 'gold'; return 'heart'; }
+function popLife(now, t0, kind) { const life = 1100 - Math.min(500, Math.max(0, (now - (t0 || 0)) / 40)); return kind === 'gold' ? Math.max(280, Math.round(life * POP.goldLife)) : life; }
+function popSpawn(state, now, rand) {
+  const rng = typeof rand === 'function' ? rand : Math.random; if (!state.holes) state.holes = [];
+  const free = [...Array(9).keys()].filter(i => !state.holes.some(o => o.i === i && o.until > now));
+  if (free.length) { const i = free[Math.floor(rng() * free.length)], kind = popKind(rng()); state.holes.push({ i, kind, until: now + popLife(now, state.t0, kind) }); }
+  state.next = now + 380 + rng() * 380; state.holes = state.holes.filter(o => o.until > now - 50); }
+function popTap(state, x, y, now) {
+  const h = (state.holes || []).find(o => o.until > now && Math.hypot(x - POP.holes[o.i].x, y - POP.holes[o.i].y) < POP.hitR);
+  if (!state.pops) state.pops = [];
+  if (h) {
+    h.until = 0; const kind = h.kind || 'heart', p = POP.holes[h.i], prev = state.hits || 0;
+    if (kind === 'bomb') { state.hits = Math.max(0, prev - POP.bomb); state.pops.push({ x: p.x, y: p.y, t: now, n: POP.bomb, kind: 'bomb' }); state.flash = now; state.flashKind = 'bomb';
+      return { kind: 'bomb', delta: state.hits - prev, hits: state.hits }; }
+    const n = kind === 'gold' ? POP.gold : POP.hit; state.hits = prev + n; state.pops.push({ x: p.x, y: p.y, t: now, n, kind: kind === 'gold' ? 'gold' : 'hit' });
+    return { kind: kind === 'gold' ? 'gold' : 'hit', delta: n, hits: state.hits }; }
+  const prev = state.hits || 0; state.hits = Math.max(0, prev - POP.miss); state.pops.push({ x, y, t: now, n: POP.miss, kind: 'miss' }); state.flash = now; state.flashKind = 'miss';
+  return { kind: 'miss', delta: state.hits - prev, hits: state.hits }; }
 function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'memory') return score >= 8 && score <= 200 ? Math.max(10, Math.min(25, 25 - (score - 8))) : 0; // score = moves (8 = perfect)
-  if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(25, 10 + Math.floor((score - 5) / 3))) : 0; // score = hearts tapped
+  if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(40, 10 + Math.floor((score - 5) / 3))) : 0; // hearts + gold - bombs - misses, min 0; lucky cap 40
   return 0; }
-const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
