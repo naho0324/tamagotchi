@@ -756,7 +756,8 @@ function miniBind() {
     if (game === 'memory') { const faces = [1, 2, 3, 4, 5, 6, 7, 0], deck = [...faces, ...faces];
       for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
       MG = { game, t0, cards: deck.map(f => ({ f, up: false, done: false })), open: [], moves: 0, lock: 0 }; }
-    else MG = { game, t0, hits: 0, holes: [], next: t0 + 400, end: t0 + 30000, pops: [] }; });
+    else MG = { game, t0, hits: 0, holes: [], next: t0 + 400, end: t0 + 30000, pops: [], flash: 0 };
+    const hint = $('#m-hint'); if (hint) hint.textContent = game === 'pop' ? '나오는 하트를 눌러요 · 잘못 누르면 -1점 (0점까지)' : game === 'memory' ? '같은 그림을 찾아 짝을 맞추세요' : ''; });
   socket.on('m:result', r => { MG = null; $('#end-title').textContent = r.game === 'memory' ? '🃏 다 맞췄어요!' : '💗 시간 끝!';
     $('#end-msg').textContent = (r.game === 'memory' ? `${r.score}번 뒤집기` : `하트 ${r.score}개`) + ` · +${r.coins} 코인, 에너지 -${r.energy}`; $('#end-modal').classList.remove('hidden'); });
 }
@@ -764,14 +765,14 @@ function miniBind() {
 const memLook = f => !f ? { char: 1, stage: 'egg' } : f <= 6 ? { char: f, stage: 'child', color: G.H4.colors[f - 1] } : { char: f, stage: 'baby', color: 'pink' };
 const MC = { cols: 4, w: 96, h: 64, x0: 36, y0: 8, gx: 12, gy: 8 };
 const cardRect = i => ({ x: MC.x0 + (i % 4) * (MC.w + MC.gx), y: MC.y0 + Math.floor(i / 4) * (MC.h + MC.gy) });
-const HOLES = [...Array(9)].map((_, i) => ({ x: 100 + (i % 3) * 140, y: 70 + Math.floor(i / 3) * 85 }));
+const HOLES = G.POP.holes;
 mcv.addEventListener('pointerdown', e => { if (!MG) return; const b = mcv.getBoundingClientRect(), x = (e.clientX - b.left) * 480 / b.width, y = (e.clientY - b.top) * 300 / b.height, now = performance.now();
   if (MG.game === 'memory') { if (MG.lock > now) return; const i = MG.cards.findIndex((c, k) => { const r = cardRect(k); return x >= r.x && x < r.x + MC.w && y >= r.y && y < r.y + MC.h; });
     const c = MG.cards[i]; if (!c || c.up || c.done) return; c.up = true; MG.open.push(c);
     if (MG.open.length === 2) { MG.moves++; const [a, d] = MG.open; MG.open = [];
       if (a.f === d.f) { a.done = d.done = true; if (MG.cards.every(q => q.done)) { const m = MG; setTimeout(() => socket.emit('m:end', { game: 'memory', score: m.moves }), 500); } }
       else { MG.lock = now + 700; setTimeout(() => { a.up = d.up = false; }, 700); } } }
-  else { const h = MG.holes.find(o => o.until > now && Math.hypot(x - HOLES[o.i].x, y - HOLES[o.i].y) < 40); if (h) { h.until = 0; MG.hits++; MG.pops.push({ x: HOLES[h.i].x, y: HOLES[h.i].y, t: now }); } } });
+  else { G.popTap(MG, x, y, now); } });
 function drawMini(t) { if (!MG || mcv.classList.contains('hidden')) return; const c = mctx; c.fillStyle = '#fff5f8'; c.fillRect(0, 0, 480, 300);
   if (MG.game === 'memory') { $('#m-info').textContent = `뒤집기 ${MG.moves}`;
     MG.cards.forEach((cd, i) => { const r = cardRect(i); c.fillStyle = '#1d2557'; c.fillRect(r.x - 2, r.y - 2, MC.w + 4, MC.h + 4);
@@ -782,9 +783,16 @@ function drawMini(t) { if (!MG || mcv.classList.contains('hidden')) return; cons
     if (left <= 0) { const m = MG; MG = null; socket.emit('m:end', { game: 'pop', score: m.hits }); return; }
     if (now > MG.next) { const free = [...Array(9).keys()].filter(i => !MG.holes.some(o => o.i === i && o.until > now)); const i = free[Math.floor(Math.random() * free.length)];
       const life = 1100 - Math.min(500, (now - MG.t0) / 40); MG.holes.push({ i, until: now + life }); MG.next = now + 380 + Math.random() * 380; MG.holes = MG.holes.filter(o => o.until > now - 50); }
+    const flashA = MG.flash && now - MG.flash < G.POP.flashMs ? 1 - (now - MG.flash) / G.POP.flashMs : 0;
+    if (flashA) { c.fillStyle = `rgba(255,79,138,${0.28 * flashA})`; c.fillRect(0, 0, 480, 300); }
+    c.save(); if (flashA) c.translate((Math.random() * 2 - 1) * 6 * flashA, (Math.random() * 2 - 1) * 5 * flashA);
     HOLES.forEach((h, i) => { c.fillStyle = '#1d2557'; c.fillRect(h.x - 42, h.y + 18, 84, 14); c.fillStyle = '#c9a3e8'; c.fillRect(h.x - 40, h.y + 20, 80, 10);
       const o = MG.holes.find(q => q.i === i && q.until > now); if (o) { const k = Math.min(1, (o.until - now) / 150); heart(c, h.x, h.y - 4 * (1 - k), 8, '#1d2557'); heart(c, h.x, h.y - 4 * (1 - k), 6.5, '#ff4f8a'); } });
-    MG.pops = MG.pops.filter(p => now - p.t < 500); for (const p of MG.pops) { c.globalAlpha = 1 - (now - p.t) / 500; c.fillStyle = '#1d2557'; c.font = '20px Galmuri11, monospace'; c.fillText('+1', p.x - 10, p.y - 30 - (now - p.t) / 20); c.globalAlpha = 1; } } }
+    MG.pops = MG.pops.filter(p => now - p.t < G.POP.popMs); c.font = '20px Galmuri11, monospace'; c.textAlign = 'center';
+    for (const p of MG.pops) { c.globalAlpha = 1 - (now - p.t) / G.POP.popMs; c.fillStyle = p.kind === 'miss' ? '#e0234a' : '#1d2557';
+      const rise = 30 + (now - p.t) / 20, ly = p.y - rise >= 22 ? p.y - rise : Math.min(290, p.y + 28), lx = Math.max(16, Math.min(464, p.x));
+      c.fillText(p.kind === 'miss' ? '-' + p.n : '+' + p.n, lx, ly); c.globalAlpha = 1; } c.textAlign = 'left';
+    c.restore(); } }
 (function miniLoop(t) { drawMini(t); requestAnimationFrame(miniLoop); })(performance.now());
 
 // ---- BREAKOUT 벽돌부수기 (1-2 players, server-authoritative; own paddle predicted locally, balls extrapolated) ----

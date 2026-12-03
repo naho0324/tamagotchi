@@ -371,10 +371,18 @@ function sanitizeSnap(s, nickname) {
 function snapOf(player) { const p = player.pet; return { nickname: player.nickname, char: p.char, custom: validCustom(p.custom), petName: cleanName(p.name), stage: p.stage, stats: { ...p.stats }, sick: p.sick, sleeping: p.sleeping, hair: player.hair || 'base', outfit: player.outfit || 'base', acc: player.acc || 'none', color: h4Color(p), wear: validWear(player.wear), coins: player.coins || 0 }; }
 // single-player minigames (v1.2): cheap energy, modest coins; server validates time + score range
 const MINI = { memory: { name: '짝맞추기', energy: 8, minMs: 6000, maxMs: 600000 }, pop: { name: '하트 팡팡', energy: 8, minMs: 29000, maxMs: 120000, maxScore: 90 } };
+// 하트 팡팡: 9 holes, +1 for a live heart, -1 for a miss (empty space or empty/expired hole). No decoys. Score never < 0.
+const POP = { hitR: 40, hit: 1, miss: 1, flashMs: 180, popMs: 500, holes: [...Array(9)].map((_, i) => ({ x: 100 + (i % 3) * 140, y: 70 + Math.floor(i / 3) * 85 })) };
+function popTap(state, x, y, now) {
+  const h = (state.holes || []).find(o => o.until > now && Math.hypot(x - POP.holes[o.i].x, y - POP.holes[o.i].y) < POP.hitR);
+  if (!state.pops) state.pops = [];
+  if (h) { h.until = 0; state.hits = (state.hits || 0) + POP.hit; const p = POP.holes[h.i]; state.pops.push({ x: p.x, y: p.y, t: now, n: POP.hit, kind: 'hit' }); return { kind: 'hit', delta: POP.hit, hits: state.hits }; }
+  const prev = state.hits || 0; state.hits = Math.max(0, prev - POP.miss); state.pops.push({ x, y, t: now, n: POP.miss, kind: 'miss' }); state.flash = now;
+  return { kind: 'miss', delta: state.hits - prev, hits: state.hits }; }
 function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'memory') return score >= 8 && score <= 200 ? Math.max(10, Math.min(25, 25 - (score - 8))) : 0; // score = moves (8 = perfect)
-  if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(25, 10 + Math.floor((score - 5) / 3))) : 0; // score = hearts tapped
+  if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(25, 10 + Math.floor((score - 5) / 3))) : 0; // score = hearts minus misses, min 0
   return 0; }
-const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, POP, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
