@@ -93,6 +93,13 @@ const h4Color = pet => { if (!pet) return 'white'; if (H4.colors.includes(pet.co
 function validWear(w, player) { const o = {}; w = w && typeof w === 'object' ? w : {};
   for (const sl of Object.keys(WEAR)) o[sl] = WEAR[sl].includes(w[sl]) && (!player || ownKey(player, sl, w[sl])) ? w[sl] : 'none'; return o; }
 const wearItem = (player, it) => { if (WEAR[it.type]) player.wear = { ...validWear(player.wear), [it.type]: it.key }; else player[it.type] = it.key; };
+// v2.1 combos: ONE item per slot, all six slots worn at once. LAYERS = draw order back -> face -> neck -> eyes -> head -> hand
+// (same as assets/h4/h4data.json "order"). The head slot is player.acc, every other slot is player.wear[slot]; a slot holds a single key,
+// so wearing a second item in a taken slot swaps it (crown/halo/hats/headphones all share head, glasses/sunglasses eyes, wings/cape back, scarf/bowtie neck).
+const LAYERS = ['back', 'face', 'neck', 'eyes', 'head', 'hand'];
+const slotOfType = type => type === 'acc' ? 'head' : type; // item.type -> layer slot
+const wornOf = player => { const w = validWear(player.wear), o = {}; for (const sl of LAYERS) o[sl] = sl === 'head' ? (ACCS.includes(player.acc) ? player.acc : 'none') : w[sl]; return o; };
+const wornCount = player => { const w = wornOf(player); return LAYERS.filter(sl => w[sl] !== 'none').length; };
 const BOTTOMS = ['none']; // TODO(하의): bottom slot placeholder - no bottom sprites yet (tops include black pants). Add bottom_* items + layering here later.
 const OLD_ITEMS = { hat_ribbon: 40, hat_crown: 80, cloth_blue: 50, cloth_pink: 50 }; // removed items: refunded on migration
 // traits per character (default max is 100 for everything)
@@ -231,6 +238,17 @@ function act(player, action, arg, now) {
       if (!list || !list.includes(key)) return '착용할 수 없어요'; if (!ownKey(player, type, key)) return '먼저 구매하세요';
       if (WEAR[type]) player.wear = { ...validWear(player.wear, player), [type]: key }; else player[type] = key; return { msg: '갈아입었어요!' };
     }
+    case 'toggle': { // 'acc:crown' | 'eyes:glasses': tap an item. Taken slot -> swap, already worn -> take off, other slots untouched.
+      const [type, key] = String(arg).split(':'); if (type !== 'acc' && !WEAR[type]) return '착용할 수 없어요';
+      const list = type === 'acc' ? ACCS : WEAR[type]; if (!list.includes(key)) return '착용할 수 없어요'; if (!ownKey(player, type, key)) return '먼저 구매하세요';
+      const cur = wornOf(player)[slotOfType(type)], it = SHOP[type + '_' + key];
+      if (key === 'none' || cur === key) { const off = cur === 'none' ? null : SHOP[type + '_' + cur];
+        if (type === 'acc') player.acc = 'none'; else player.wear = { ...validWear(player.wear, player), [type]: 'none' };
+        return { msg: off ? off.name + ' 벗었어요' : '벗을 게 없어요', off: !!off }; }
+      if (type === 'acc') player.acc = key; else player.wear = { ...validWear(player.wear, player), [type]: key };
+      return { msg: (it ? it.name + ' ' : '') + '입었어요' + (cur !== 'none' ? ' (바꿨어요)' : ''), swapped: cur !== 'none' }; }
+    case 'undress': { const n = wornCount(player); player.acc = 'none'; player.wear = validWear(); // 모두 벗기: every H4 slot at once (hair/outfit are not drawn on H4)
+      return n ? { msg: `모두 벗었어요 (${n}개)`, off: true, n } : { msg: '벗을 게 없어요', n: 0 }; }
     case 'gacha': return gacha(player);
     case 'gacha10': return gachaTen(player, typeof arg === 'function' ? arg : Math.random);
     case 'scratch': return scratchOpen(player, typeof arg === 'function' ? arg : Math.random);
@@ -397,6 +415,6 @@ function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'memory') return score >= 8 && score <= 200 ? Math.max(10, Math.min(25, 25 - (score - 8))) : 0; // score = moves (8 = perfect)
   if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(40, 10 + Math.floor((score - 5) / 3))) : 0; // hearts + gold - bombs - misses, min 0; lucky cap 40
   return 0; }
-const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, LAYERS, slotOfType, wornOf, wornCount, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Game = api;
 })(typeof window !== 'undefined' ? window : globalThis);
