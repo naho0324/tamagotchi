@@ -122,6 +122,55 @@ const junkEar = JSON.parse(JSON.stringify(earPl)); junkEar.acc = 'dragonears'; G
 const oldSave = { id: 'o', nickname: 'o', coins: 1, inventory: { snack: 0 }, owned: ['acc_bunny'], acc: 'bunny', pet: G.newPet(now, 2), wins: 0 };
 G.migrate(oldSave); assert.strictEqual(oldSave.acc, 'bunny', 'old ear saves still load');
 
+// ---------- back wings: wings (천사B art) + 5 new ones ----------
+const WINGS = { devilwings: ['악마날개', 'legend'], butterflywings: ['나비날개', 'rare'], fairywings: ['요정날개', 'rare'], dragonwings: ['드래곤날개', 'legend'], chickwings: ['병아리날개', 'rare'] };
+assert.strictEqual(G.SHOP.back_wings.key, 'wings'); assert.strictEqual(G.SHOP.back_wings.gacha, 'legend', 'wings keep their id and rarity');
+for (const [k, [ko, rar]] of Object.entries(WINGS)) {
+  const sk = 'back_' + k, it = G.SHOP[sk];
+  assert.ok(it, sk + ' in SHOP'); assert.strictEqual(it.key, k); assert.strictEqual(it.type, 'back'); assert.strictEqual(it.price, 0); assert.strictEqual(it.name, ko); assert.strictEqual(it.gacha, rar);
+  assert.ok(G.WEAR.back.includes(k), k + ' in WEAR.back'); assert.ok(H4D.slots.back.includes(k), k + ' in h4data');
+  assert.ok(G.GACHA[rar].includes(sk) && !G.GACHA[rar === 'rare' ? 'legend' : 'rare'].includes(sk), k + ' in its own pool only');
+  assert.ok(fs.existsSync(path.join(__dirname, '../public/assets/h4/items/' + k + '.png')), k + ' icon');
+}
+assert.deepStrictEqual(H4D.slots.back.slice(0, 2), ['wings', 'cape'], 'wings/cape keep their place');
+assert.strictEqual(G.GACHA.legend[0], 'acc_catears'); assert.strictEqual(G.GACHA.rare[0], 'acc_ribbon');
+assert.ok(G.GACHA.legend.indexOf('back_wings') < G.GACHA.legend.indexOf('back_devilwings'), 'new wings appended after the old legend picks');
+// art: every wing is composited behind the body (diffs only land on empty cells), fixed colours, inside the bed rails
+{
+  const AL = H4D.alphabet, W = H4D.grid[0], dec = f => { const [y0, x0, w, s] = [...f.split(',').slice(0, 3), f.split(',').slice(3).join(',')]; const g = new Int16Array(W * H4D.grid[1]).fill(-1); let q = 0; for (const ch of s) { if (ch !== '.') g[(+y0 + Math.floor(q / +w)) * W + +x0 + q % +w] = AL.indexOf(ch); q++; } return g; };
+  const cells = i => { const d = H4D.diffs[i], o = []; for (let j = 0; j < d.length; j += 3) o.push([AL.indexOf(d[j]), AL.indexOf(d[j + 1]), d[j + 2] === '.' ? -1 : AL.indexOf(d[j + 2])]); return o; };
+  const skin = new Set([...H4D.body_idx, H4D.lens_idx]);
+  for (const k of ['wings', ...Object.keys(WINGS)]) {
+    for (const an of Object.keys(H4D.stages.adult.anims)) {
+      const A = H4D.stages.adult.anims[an];
+      A.frames.forEach((fi, n) => { const bare = dec(H4D.frames[fi]), cs = cells(A.items[k][n]); assert.ok(cs.length > 0, k + ' ' + an + ' has art');
+        for (const [y, x, c] of cs) { const under = bare[y * W + x]; if (an === 'sleep') assert.ok(!skin.has(under), k + ' sleep: wings go over the pillow/blanket, never over the pet body (' + y + ',' + x + ')'); else assert.strictEqual(under, -1, k + ' ' + an + ' is behind the body and the props (only fills empty cells)'); assert.ok(c >= 0 && !skin.has(c), k + ' fixed colour, no palette swap');
+          if (an === 'sleep') assert.ok(x >= 7 && x <= 32, k + ' stays inside the bed rails (x=' + x + ')'); assert.ok(x >= 0 && x < W); } });
+    }
+  }
+}
+// pull + wear + swap + undress
+const wp = G.newPlayer('w', 'w', now, 3); wp.coins = 1000;
+const di = G.GACHA.legend.indexOf('back_devilwings');
+const wr = G.gacha(wp, seq([0.01, (di + 0.5) / G.GACHA.legend.length])); // roll<5% = legend
+assert.strictEqual(wr.item, 'back_devilwings'); assert.ok(wr.isNew); assert.strictEqual(wp.wear.back, 'devilwings'); assert.ok(wp.owned.includes('back_devilwings'));
+assert.strictEqual(typeof G.act(G.newPlayer('z', 'z', now, 3), 'equip', 'back:chickwings', now), 'string', 'unowned wings cannot be equipped');
+wp.owned.push('back_wings', 'back_butterflywings', 'back_fairywings', 'back_dragonwings', 'back_chickwings', 'acc_crown', 'eyes_glasses');
+for (const k of ['wings', 'butterflywings', 'fairywings', 'dragonwings', 'chickwings']) { G.act(wp, 'toggle', 'back:' + k, now); assert.strictEqual(wp.wear.back, k, 'swap to ' + k); }
+G.act(wp, 'toggle', 'acc:crown', now); G.act(wp, 'toggle', 'eyes:glasses', now);
+assert.deepStrictEqual(G.wornOf(wp), { back: 'chickwings', face: 'none', neck: 'none', eyes: 'glasses', head: 'crown', hand: 'none' }, 'wings combine with the other slots');
+G.act(wp, 'toggle', 'back:chickwings', now); assert.strictEqual(wp.wear.back, 'none'); assert.strictEqual(wp.acc, 'crown');
+G.act(wp, 'toggle', 'back:fairywings', now); G.act(wp, 'undress', null, now); assert.strictEqual(G.wornCount(wp), 0); assert.ok(wp.owned.includes('back_fairywings'));
+// save/load keeps wings; old 'wings' saves still load; unknown wings fall back; unowned wings fall off
+G.act(wp, 'toggle', 'back:dragonwings', now);
+const wsv = JSON.parse(JSON.stringify(wp)); G.migrate(wsv); assert.strictEqual(wsv.wear.back, 'dragonwings');
+const oldW = { id: 'o', nickname: 'o', coins: 1, inventory: { snack: 0 }, owned: ['back_wings'], acc: 'none', wear: { eyes: 'none', neck: 'none', back: 'wings', face: 'none', hand: 'none' }, pet: G.newPet(now, 2), wins: 0 };
+G.migrate(oldW); assert.strictEqual(oldW.wear.back, 'wings', 'old wings saves still load');
+const junkW = JSON.parse(JSON.stringify(wp)); junkW.wear.back = 'jetpack'; G.migrate(junkW); assert.strictEqual(junkW.wear.back, 'none');
+const unW = JSON.parse(JSON.stringify(wp)); unW.owned = unW.owned.filter(k => k !== 'back_dragonwings'); G.migrate(unW); assert.strictEqual(unW.wear.back, 'none', 'unowned wings fall off');
+const wsn = G.sanitizeSnap({ ...G.snapOf(wp), wear: { ...wp.wear, back: 'devilwings' } }, 'n'); assert.strictEqual(wsn.wear.back, 'devilwings', 'other players see new wings');
+assert.strictEqual(G.sanitizeSnap({ ...G.snapOf(wp), wear: { ...wp.wear, back: 'jetpack' } }, 'n').wear.back, 'none');
+
 // ---------- server sync: other players see the full combo, and every change ----------
 const { mk, wait, once, create, join } = require('./lib');
 (async () => {
@@ -136,6 +185,8 @@ const { mk, wait, once, create, join } = require('./lib');
   G.act(combo, 'toggle', 'acc:crown', now); G.act(combo, 'toggle', 'eyes:sunglasses', now); sendCombo(combo); e = await seen(o => o.acc === 'crown' && o.wear.eyes === 'sunglasses');
   assert.deepStrictEqual(e.wear, { ...combo.wear }, 'swap in two slots syncs, rest unchanged'); assert.strictEqual(e.wear.back, 'wings');
   G.act(combo, 'toggle', 'neck:bowtie', now); sendCombo(combo); e = await seen(o => o.wear.neck === 'none'); assert.strictEqual(e.wear.balloon, undefined); assert.strictEqual(e.wear.hand, 'balloon', 'taking one off keeps the others');
+  combo.owned.push('back_dragonwings', 'back_fairywings'); G.act(combo, 'toggle', 'back:dragonwings', now); sendCombo(combo); e = await seen(o => o.wear.back === 'dragonwings'); assert.strictEqual(e.wear.hand, 'balloon', 'new wings sync to other players, rest unchanged');
+  G.act(combo, 'toggle', 'back:fairywings', now); sendCombo(combo); e = await seen(o => o.wear.back === 'fairywings');
   G.act(combo, 'undress', null, now); sendCombo(combo); e = await seen(o => o.acc === 'none' && Object.values(o.wear).every(v => v === 'none'));
   A.emit('snap', { ...G.snapOf(combo), acc: 'tiara', wear: { eyes: 'laser', back: 'cape', hand: 'balloon' } }); e = await seen(o => o.wear.back === 'cape'); assert.strictEqual(e.acc, 'none'); assert.strictEqual(e.wear.eyes, 'none', 'server sanitizes junk before it reaches other players');
   A.close(); B.close(); console.log('h4 combos ok');

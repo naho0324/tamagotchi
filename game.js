@@ -50,6 +50,8 @@ const SHOP = {
   eyes_glasses: { name: '동글 안경', price: 0, type: 'eyes', key: 'glasses' }, eyes_sunglasses: { name: '선글라스', price: 0, type: 'eyes', key: 'sunglasses' },
   neck_scarf: { name: '목도리', price: 0, type: 'neck', key: 'scarf' }, neck_bowtie: { name: '나비넥타이', price: 0, type: 'neck', key: 'bowtie' },
   back_wings: { name: '천사 날개', price: 0, type: 'back', key: 'wings' }, back_cape: { name: '망토', price: 0, type: 'back', key: 'cape' },
+  back_devilwings: { name: '악마날개', price: 0, type: 'back', key: 'devilwings' }, back_butterflywings: { name: '나비날개', price: 0, type: 'back', key: 'butterflywings' }, back_fairywings: { name: '요정날개', price: 0, type: 'back', key: 'fairywings' },
+  back_dragonwings: { name: '드래곤날개', price: 0, type: 'back', key: 'dragonwings' }, back_chickwings: { name: '병아리날개', price: 0, type: 'back', key: 'chickwings' },
   face_heart: { name: '하트 스티커', price: 0, type: 'face', key: 'heart' }, face_star: { name: '별 스티커', price: 0, type: 'face', key: 'star' },
   hand_balloon: { name: '풍선', price: 0, type: 'hand', key: 'balloon' },
 };
@@ -61,8 +63,8 @@ const GACHA = { cost: 60, tenCost: 540, tenN: 10, pity: 30, rates: { common: 70,
   // v1.9 "전부 뽑기전용": every hair/top/accessory (except free base/none) comes only from 뽑기
   // v2.0 H4: the pet is one 찹쌀반달 body with slot accessories; hair_*/outfit_* can't be drawn on it, so they left the pools
   // (their SHOP entries stay so owned ones are kept). Old pools: GACHA_V19 below.
-  rare: ['acc_ribbon', 'acc_flower', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny', 'acc_beanie', 'eyes_glasses', 'neck_scarf', 'neck_bowtie', 'face_heart', 'face_star', 'hand_balloon', 'acc_bearears', 'acc_puppyears'],
-  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'eyes_sunglasses', 'back_wings', 'back_cape', 'acc_foxears'] };
+  rare: ['acc_ribbon', 'acc_flower', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny', 'acc_beanie', 'eyes_glasses', 'neck_scarf', 'neck_bowtie', 'face_heart', 'face_star', 'hand_balloon', 'acc_bearears', 'acc_puppyears', 'back_butterflywings', 'back_fairywings', 'back_chickwings'],
+  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'eyes_sunglasses', 'back_wings', 'back_cape', 'acc_foxears', 'back_devilwings', 'back_dragonwings'] };
 const GACHA_V19 = { rare: ['hair_pony', 'hair_bob', 'hair_pigtail', 'hair_long', 'hair_bun', 'hair_spiky', 'outfit_hoodie', 'outfit_stripe', 'outfit_dress', 'outfit_raincoat', 'outfit_xmas', 'outfit_sailor', 'outfit_dino', 'outfit_chef', 'outfit_jersey', 'outfit_cardigan', 'outfit_bee', 'outfit_bear'],
   legend: ['hair_afro', 'hair_curly', 'hair_braid', 'outfit_hanbok', 'outfit_space', 'outfit_tux', 'outfit_knight', 'outfit_idol', 'outfit_wizard', 'outfit_aodai'] };
 for (const r of ['rare', 'legend']) for (const k of GACHA[r].concat(GACHA_V19[r])) Object.assign(SHOP[k], { gacha: r, price: 0 }); // no coin purchase for cosmetics (old hair/tops stay 뽑기-only too) // no coin purchase for cosmetics
@@ -83,7 +85,7 @@ const HAIRS = ['base', 'pony', 'bob', 'pigtail', 'afro', 'long', 'bun', 'spiky',
 const OUTFITS = ['base', 'hoodie', 'stripe', 'dress', 'hanbok', 'space', 'raincoat', 'xmas', 'sailor', 'dino', 'tux', 'chef', 'knight', 'idol', 'wizard', 'aodai', 'jersey', 'cardigan', 'bee', 'bear']; // outfit = 상의 (top)
 const ACCS = ['none', 'crown', 'ribbon', 'flower', 'catears', 'bunny', 'beret', 'halo', 'sprout', 'partyhat', 'headphones', 'beanie', 'bearears', 'foxears', 'puppyears'];
 // v2.0 H4 slots besides the head (acc): player.wear = { eyes, neck, back, face, hand }. Shown on the ADULT only; kept while baby/child.
-const WEAR = { eyes: ['none', 'glasses', 'sunglasses'], neck: ['none', 'scarf', 'bowtie'], back: ['none', 'wings', 'cape'], face: ['none', 'heart', 'star'], hand: ['none', 'balloon'] };
+const WEAR = { eyes: ['none', 'glasses', 'sunglasses'], neck: ['none', 'scarf', 'bowtie'], back: ['none', 'wings', 'cape', 'devilwings', 'butterflywings', 'fairywings', 'dragonwings', 'chickwings'], face: ['none', 'heart', 'star'], hand: ['none', 'balloon'] };
 const H4 = { colors: ['white', 'pink', 'mint', 'butter', 'sky', 'lavender'],
   colorsKo: { white: '찹쌀', pink: '분홍', mint: '민트', butter: '버터', sky: '하늘', lavender: '라벤더' },
   hex: { white: '#f6f3ec', pink: '#ffceda', mint: '#c0ecd6', butter: '#ffecae', sky: '#c4e2ff', lavender: '#d8cefa' },
