@@ -52,5 +52,5 @@ assert.strictEqual(p.gachaPity, pityAfter + 1);
 
 // one single pull still costs 60 and is unchanged
 p.coins = 60; const s = G.act(p, 'gacha', null, now);
-assert.ok(s.rarity); assert.ok(p.coins <= 60);
+assert.ok(s.rarity); assert.ok(p.coins <= 60 + (s.dup ? s.coins : 0)); // a duplicate refunds coins (random)
 console.log('gacha10 ok', pack.msg);

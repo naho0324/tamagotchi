@@ -9,8 +9,9 @@ const { wait, once, assert, roomOf } = require('./lib');
   b.pl.pet.stats.energy = 24; b.snap();
   a.emit('r:join'); await wait(200); a.emit('r:diff', 'normal'); await wait(100); b.emit('r:join'); await wait(200); a.emit('r:diff', 'hard'); await wait(200);
   const ea = a.pl.pet.stats.energy, kicked = once(b, 'r:kicked'); a.emit('r:start'); const km = await kicked;
-  assert(km === '에너지가 부족해요 (필요: 30)', 'b kicked from raid lobby at start: ' + km);
-  await wait(400); assert(a.pl.pet.stats.energy === ea - 30, `host charged 30 for hard raid (${ea} -> ${a.pl.pet.stats.energy})`);
+  const cost = +(km.match(/필요: (\d+)\)/) || [])[1]; // the boss is random each raid, so the hard cost is 30/35/40 depending on the draw
+  assert(/^에너지가 부족해요 \(필요: \d+\)$/.test(km) && [30, 35, 40].includes(cost), 'b kicked from raid lobby at start: ' + km);
+  await wait(400); assert(a.pl.pet.stats.energy === ea - cost, `host charged ${cost} for hard raid (${ea} -> ${a.pl.pet.stats.energy})`);
   a.emit('r:leave');
   b.pl.pet.stats.energy = 14; b.snap(); b.toasts = [];
   b.emit('s:join'); assert((await once(b, 's:kicked')) === '에너지가 부족해요 (필요: 15)', 'snake join rejected at low energy');

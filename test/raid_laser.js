@@ -10,6 +10,7 @@ function startSolo(diff = 'normal') {
   const sock = { id: 's1', user: { id: 'u1' }, join() {}, leave() {}, emit() {} };
   L.join(sock, { nickname: '테스터', stage: 'baby', char: 3 });
   L.diff = diff;
+  L.nextBoss = 'mongu'; // bosses are random in live games; this test is about 몽꾸's laser
   L.start();
   clearInterval(L.timer);
   L.boss.next = 1e9; // no random attacks
