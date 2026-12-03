@@ -1,6 +1,10 @@
 // Server-authoritative boss raid (1-6 players) vs 몽꾸. One shared lobby at a time.
 const W = 480, H = 300, TICK = 1000 / 30, TIME_LIMIT = +process.env.RAID_TIME || 120, AUTO_START = 15, MAX = 6;
 const GY0 = 205, GY1 = 285, SPEED = 3.2, PHP = 100;
+// Laser: a vertical sweep across a mid-arena band, never the full floor.
+// LASER_HALF is the hit radius (matches the drawn column). Safe shoulders on both sides stay clear.
+const LASER_HALF = 12, LASER_PATH = 200, LASER_SAFE = 80;
+const LASER_WARN = 60, LASER_WARN_ENR = 48, LASER_DUR = 40, LASER_DUR_ENR = 30;
 const { POWER, raidHpOf, raidAtkOf } = require('./game'); // egg x0.5, baby x1, child x1.5, adult x2.2
 const ATK_CD = 9, SKILL_CD = 150, ATK_DMG = 6, SKILL_DMG = 36; // ticks / dmg
 const BOSS_Y = 150, BOSS_HW = 46, BOSS_TOP = 30; // boss feet at y=BOSS_Y, hitbox
@@ -55,7 +59,7 @@ class RaidLobby {
     this.stars = []; this.bombs = []; this.frogs = []; this.laser = null; this.sid = 0;
     this.emitLobby();
     this.io.to(this.room).emit('r:start', { diff: this.diff, diffName: D.name, time: TIME_LIMIT, looks: Object.fromEntries(this.players.map(p => [p.sid, p.look])),
-      cfg: { W, H, GY0, GY1, SPEED, SKILL_CD, ATK_CD }, cheer: this.cheer });
+      cfg: { W, H, GY0, GY1, SPEED, SKILL_CD, ATK_CD, LASER_HALF }, cheer: this.cheer });
     this.timer = setInterval(() => this.step(), TICK); return null;
   }
   input(sid, inp) { const f = this.fighters && this.fighters.find(f => f.sid === sid); if (f && inp) f.inp = { l: !!inp.l, r: !!inp.r, u: !!inp.u, d: !!inp.d }; }
@@ -73,13 +77,24 @@ class RaidLobby {
       for (let i = 0; i < k; i++) { const t = i < alive.length ? alive[i] : null;
         const x = t ? t.x + (Math.random() - 0.5) * 30 : 30 + Math.random() * (W - 60), y = t ? t.y : GY0 + Math.random() * (GY1 - GY0);
         this.bombs.push({ x: clampX(x), y: clampY(y), t: T(b.enr ? 36 : 48), max: T(b.enr ? 36 : 48) }); }
-    } else if (r < 0.7 && !this.laser) { // sunglasses laser sweep, telegraphed
-      const ltr = Math.random() < 0.5; this.laser = { x0: ltr ? 20 : W - 20, x1: ltr ? W - 20 : 20, warn: T(b.enr ? 30 : 42), dur: T(b.enr ? 30 : 40), k: 0, hit: new Set() };
+    } else if (r < 0.7 && !this.laser) { // sunglasses laser sweep, telegraphed, dodgeable band
+      this.armLaser();
     } else { // frog keychain thrown at a player
       const t = pick(), sx = b.x + 20, sy = BOSS_Y - 50, d = Math.hypot(t.x - sx, t.y - 10 - sy) || 1, sp = (b.enr ? 5.5 : 4) / Math.sqrt(D.tele);
       this.frogs.push({ x: sx, y: sy, vx: (t.x - sx) / d * sp, vy: (t.y - 10 - sy) / d * sp });
       if (b.enr) { const t2 = pick(), d2 = Math.hypot(t2.x - sx, t2.y - sy) || 1; this.frogs.push({ x: sx, y: sy, vx: (t2.x - sx + 40) / d2 * sp, vy: (t2.y - sy) / d2 * sp }); }
     }
+  }
+  // Place a LASER_PATH-wide sweep with at least LASER_SAFE px of cover on both sides.
+  // anchor is the left edge of the beam-center path (tests pass one; live play is random).
+  armLaser(ltr = Math.random() < 0.5, anchor) {
+    const b = this.boss, T = v => Math.round(v * this.D.tele);
+    const lo = 16 + LASER_SAFE + LASER_HALF;
+    const span = (W - 16 - LASER_SAFE - LASER_HALF) - lo - LASER_PATH;
+    const a = anchor != null ? anchor : lo + Math.random() * Math.max(0, span);
+    const x0 = ltr ? a : a + LASER_PATH, x1 = ltr ? a + LASER_PATH : a;
+    this.laser = { x0, x1, warn: T(b.enr ? LASER_WARN_ENR : LASER_WARN), dur: T(b.enr ? LASER_DUR_ENR : LASER_DUR), k: 0, hit: new Set() };
+    return this.laser;
   }
   step() {
     if (this.over) return; this.ticks++;
@@ -100,10 +115,10 @@ class RaidLobby {
     // bombs
     for (const m of this.bombs) { m.t--; if (m.t === 0) for (const f of this.fighters) if (Math.hypot((f.x - m.x) / 1.3, f.y - m.y) < 24) this.hurt(f, b.enr ? 25 : 20); }
     this.bombs = this.bombs.filter(m => m.t > -8);
-    // laser
+    // laser (vertical column at sx, radius LASER_HALF — same as the client draw)
     const L = this.laser;
     if (L) { if (L.warn > 0) L.warn--; else { L.k++; const sx = L.x0 + (L.x1 - L.x0) * (L.k / L.dur);
-        for (const f of this.fighters) if (!L.hit.has(f.sid) && Math.abs(f.x - sx) < 16) { L.hit.add(f.sid); this.hurt(f, b.enr ? 30 : 22); }
+        for (const f of this.fighters) if (!L.hit.has(f.sid) && Math.abs(f.x - sx) < LASER_HALF) { L.hit.add(f.sid); this.hurt(f, b.enr ? 30 : 22); }
         if (L.k >= L.dur) this.laser = null; } }
     // frogs
     for (const fr of this.frogs) { fr.x += fr.vx; fr.y += fr.vy;
@@ -118,7 +133,7 @@ class RaidLobby {
     return { t: left, b: [r1(b.x), Math.ceil(b.hp), b.max, b.enr ? 1 : 0, b.flinch],
       p: this.fighters.map(f => [f.sid, r1(f.x), r1(f.y), f.hp, f.alive ? 1 : 0, f.sk, f.inv, f.mhp]),
       s: this.stars.map(s => [s.id, r1(s.x), r1(s.y), s.vy, s.big]), m: this.bombs.map(m => [m.x | 0, m.y | 0, m.t, m.max]),
-      f: this.frogs.map(f => [r1(f.x), r1(f.y), r1(f.vx), r1(f.vy)]), l: L ? [L.x0, L.x1, L.warn, L.k, L.dur] : null };
+      f: this.frogs.map(f => [r1(f.x), r1(f.y), r1(f.vx), r1(f.vy)]), l: L ? [L.x0, L.x1, L.warn, L.k, L.dur, LASER_HALF] : null };
   }
   end(win) {
     this.over = true; clearInterval(this.timer);
@@ -129,4 +144,4 @@ class RaidLobby {
   }
 }
 const clampX = x => Math.max(16, Math.min(W - 16, x)), clampY = y => Math.max(GY0, Math.min(GY1, y));
-module.exports = { DIFF, RaidLobby, W, H, GY0, GY1, SPEED, TIME_LIMIT };
+module.exports = { DIFF, RaidLobby, W, H, GY0, GY1, SPEED, TIME_LIMIT, LASER_HALF, LASER_PATH, LASER_SAFE, LASER_WARN, LASER_WARN_ENR, LASER_DUR, LASER_DUR_ENR };
