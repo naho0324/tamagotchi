@@ -19,5 +19,9 @@ var REDEEM_CODES = {
   "WQ93BU": {
     "coins": 100,
     "perSave": 1
+  },
+  "FC25KD": {
+    "coins": 1000,
+    "perSave": 1
   }
 };
