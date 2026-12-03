@@ -46,9 +46,12 @@ const SHOP = {
   acc_halo: { name: '천사링', price: 0, type: 'acc', key: 'halo', gacha: 'legend' },
   // v2.0 H4 single base (찹쌀반달): slot items drawn for the adult H4 body (head = acc slot; eyes/neck/back/face/hand = player.wear)
   acc_beanie: { name: '비니', price: 0, type: 'acc', key: 'beanie' },
+  acc_bearears: { name: '곰귀', price: 0, type: 'acc', key: 'bearears' }, acc_foxears: { name: '여우귀', price: 0, type: 'acc', key: 'foxears' }, acc_puppyears: { name: '강아지귀', price: 0, type: 'acc', key: 'puppyears' },
   eyes_glasses: { name: '동글 안경', price: 0, type: 'eyes', key: 'glasses' }, eyes_sunglasses: { name: '선글라스', price: 0, type: 'eyes', key: 'sunglasses' },
   neck_scarf: { name: '목도리', price: 0, type: 'neck', key: 'scarf' }, neck_bowtie: { name: '나비넥타이', price: 0, type: 'neck', key: 'bowtie' },
   back_wings: { name: '천사 날개', price: 0, type: 'back', key: 'wings' }, back_cape: { name: '망토', price: 0, type: 'back', key: 'cape' },
+  back_devilwings: { name: '악마날개', price: 0, type: 'back', key: 'devilwings' }, back_butterflywings: { name: '나비날개', price: 0, type: 'back', key: 'butterflywings' }, back_fairywings: { name: '요정날개', price: 0, type: 'back', key: 'fairywings' },
+  back_dragonwings: { name: '드래곤날개', price: 0, type: 'back', key: 'dragonwings' }, back_chickwings: { name: '병아리날개', price: 0, type: 'back', key: 'chickwings' },
   face_heart: { name: '하트 스티커', price: 0, type: 'face', key: 'heart' }, face_star: { name: '별 스티커', price: 0, type: 'face', key: 'star' },
   hand_balloon: { name: '풍선', price: 0, type: 'hand', key: 'balloon' },
 };
@@ -60,8 +63,8 @@ const GACHA = { cost: 60, tenCost: 540, tenN: 10, pity: 30, rates: { common: 70,
   // v1.9 "전부 뽑기전용": every hair/top/accessory (except free base/none) comes only from 뽑기
   // v2.0 H4: the pet is one 찹쌀반달 body with slot accessories; hair_*/outfit_* can't be drawn on it, so they left the pools
   // (their SHOP entries stay so owned ones are kept). Old pools: GACHA_V19 below.
-  rare: ['acc_ribbon', 'acc_flower', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny', 'acc_beanie', 'eyes_glasses', 'neck_scarf', 'neck_bowtie', 'face_heart', 'face_star', 'hand_balloon'],
-  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'eyes_sunglasses', 'back_wings', 'back_cape'] };
+  rare: ['acc_ribbon', 'acc_flower', 'acc_sprout', 'acc_partyhat', 'acc_beret', 'acc_bunny', 'acc_beanie', 'eyes_glasses', 'neck_scarf', 'neck_bowtie', 'face_heart', 'face_star', 'hand_balloon', 'acc_bearears', 'acc_puppyears', 'back_butterflywings', 'back_fairywings', 'back_chickwings'],
+  legend: ['acc_catears', 'acc_crown', 'acc_halo', 'acc_headphones', 'eyes_sunglasses', 'back_wings', 'back_cape', 'acc_foxears', 'back_devilwings', 'back_dragonwings'] };
 const GACHA_V19 = { rare: ['hair_pony', 'hair_bob', 'hair_pigtail', 'hair_long', 'hair_bun', 'hair_spiky', 'outfit_hoodie', 'outfit_stripe', 'outfit_dress', 'outfit_raincoat', 'outfit_xmas', 'outfit_sailor', 'outfit_dino', 'outfit_chef', 'outfit_jersey', 'outfit_cardigan', 'outfit_bee', 'outfit_bear'],
   legend: ['hair_afro', 'hair_curly', 'hair_braid', 'outfit_hanbok', 'outfit_space', 'outfit_tux', 'outfit_knight', 'outfit_idol', 'outfit_wizard', 'outfit_aodai'] };
 for (const r of ['rare', 'legend']) for (const k of GACHA[r].concat(GACHA_V19[r])) Object.assign(SHOP[k], { gacha: r, price: 0 }); // no coin purchase for cosmetics (old hair/tops stay 뽑기-only too) // no coin purchase for cosmetics
@@ -80,9 +83,9 @@ LOTTERY.byId = Object.fromEntries(LOTTERY.prizes.map(p => [p.id, p]));
 LOTTERY.jackpots = LOTTERY.prizes.filter(p => p.tier === 'jackpot');
 const HAIRS = ['base', 'pony', 'bob', 'pigtail', 'afro', 'long', 'bun', 'spiky', 'curly', 'braid'];
 const OUTFITS = ['base', 'hoodie', 'stripe', 'dress', 'hanbok', 'space', 'raincoat', 'xmas', 'sailor', 'dino', 'tux', 'chef', 'knight', 'idol', 'wizard', 'aodai', 'jersey', 'cardigan', 'bee', 'bear']; // outfit = 상의 (top)
-const ACCS = ['none', 'crown', 'ribbon', 'flower', 'catears', 'bunny', 'beret', 'halo', 'sprout', 'partyhat', 'headphones', 'beanie'];
+const ACCS = ['none', 'crown', 'ribbon', 'flower', 'catears', 'bunny', 'beret', 'halo', 'sprout', 'partyhat', 'headphones', 'beanie', 'bearears', 'foxears', 'puppyears'];
 // v2.0 H4 slots besides the head (acc): player.wear = { eyes, neck, back, face, hand }. Shown on the ADULT only; kept while baby/child.
-const WEAR = { eyes: ['none', 'glasses', 'sunglasses'], neck: ['none', 'scarf', 'bowtie'], back: ['none', 'wings', 'cape'], face: ['none', 'heart', 'star'], hand: ['none', 'balloon'] };
+const WEAR = { eyes: ['none', 'glasses', 'sunglasses'], neck: ['none', 'scarf', 'bowtie'], back: ['none', 'wings', 'cape', 'devilwings', 'butterflywings', 'fairywings', 'dragonwings', 'chickwings'], face: ['none', 'heart', 'star'], hand: ['none', 'balloon'] };
 const H4 = { colors: ['white', 'pink', 'mint', 'butter', 'sky', 'lavender'],
   colorsKo: { white: '찹쌀', pink: '분홍', mint: '민트', butter: '버터', sky: '하늘', lavender: '라벤더' },
   hex: { white: '#f6f3ec', pink: '#ffceda', mint: '#c0ecd6', butter: '#ffecae', sky: '#c4e2ff', lavender: '#d8cefa' },
@@ -93,6 +96,13 @@ const h4Color = pet => { if (!pet) return 'white'; if (H4.colors.includes(pet.co
 function validWear(w, player) { const o = {}; w = w && typeof w === 'object' ? w : {};
   for (const sl of Object.keys(WEAR)) o[sl] = WEAR[sl].includes(w[sl]) && (!player || ownKey(player, sl, w[sl])) ? w[sl] : 'none'; return o; }
 const wearItem = (player, it) => { if (WEAR[it.type]) player.wear = { ...validWear(player.wear), [it.type]: it.key }; else player[it.type] = it.key; };
+// v2.1 combos: ONE item per slot, all six slots worn at once. LAYERS = draw order back -> face -> neck -> eyes -> head -> hand
+// (same as assets/h4/h4data.json "order"). The head slot is player.acc, every other slot is player.wear[slot]; a slot holds a single key,
+// so wearing a second item in a taken slot swaps it (crown/halo/hats/headphones all share head, glasses/sunglasses eyes, wings/cape back, scarf/bowtie neck).
+const LAYERS = ['back', 'face', 'neck', 'eyes', 'head', 'hand'];
+const slotOfType = type => type === 'acc' ? 'head' : type; // item.type -> layer slot
+const wornOf = player => { const w = validWear(player.wear), o = {}; for (const sl of LAYERS) o[sl] = sl === 'head' ? (ACCS.includes(player.acc) ? player.acc : 'none') : w[sl]; return o; };
+const wornCount = player => { const w = wornOf(player); return LAYERS.filter(sl => w[sl] !== 'none').length; };
 const BOTTOMS = ['none']; // TODO(하의): bottom slot placeholder - no bottom sprites yet (tops include black pants). Add bottom_* items + layering here later.
 const OLD_ITEMS = { hat_ribbon: 40, hat_crown: 80, cloth_blue: 50, cloth_pink: 50 }; // removed items: refunded on migration
 // traits per character (default max is 100 for everything)
@@ -231,6 +241,17 @@ function act(player, action, arg, now) {
       if (!list || !list.includes(key)) return '착용할 수 없어요'; if (!ownKey(player, type, key)) return '먼저 구매하세요';
       if (WEAR[type]) player.wear = { ...validWear(player.wear, player), [type]: key }; else player[type] = key; return { msg: '갈아입었어요!' };
     }
+    case 'toggle': { // 'acc:crown' | 'eyes:glasses': tap an item. Taken slot -> swap, already worn -> take off, other slots untouched.
+      const [type, key] = String(arg).split(':'); if (type !== 'acc' && !WEAR[type]) return '착용할 수 없어요';
+      const list = type === 'acc' ? ACCS : WEAR[type]; if (!list.includes(key)) return '착용할 수 없어요'; if (!ownKey(player, type, key)) return '먼저 구매하세요';
+      const cur = wornOf(player)[slotOfType(type)], it = SHOP[type + '_' + key];
+      if (key === 'none' || cur === key) { const off = cur === 'none' ? null : SHOP[type + '_' + cur];
+        if (type === 'acc') player.acc = 'none'; else player.wear = { ...validWear(player.wear, player), [type]: 'none' };
+        return { msg: off ? off.name + ' 벗었어요' : '벗을 게 없어요', off: !!off }; }
+      if (type === 'acc') player.acc = key; else player.wear = { ...validWear(player.wear, player), [type]: key };
+      return { msg: (it ? it.name + ' ' : '') + '입었어요' + (cur !== 'none' ? ' (바꿨어요)' : ''), swapped: cur !== 'none' }; }
+    case 'undress': { const n = wornCount(player); player.acc = 'none'; player.wear = validWear(); // 모두 벗기: every H4 slot at once (hair/outfit are not drawn on H4)
+      return n ? { msg: `모두 벗었어요 (${n}개)`, off: true, n } : { msg: '벗을 게 없어요', n: 0 }; }
     case 'gacha': return gacha(player);
     case 'gacha10': return gachaTen(player, typeof arg === 'function' ? arg : Math.random);
     case 'scratch': return scratchOpen(player, typeof arg === 'function' ? arg : Math.random);
@@ -397,7 +418,7 @@ function miniCoins(game, score) { score = Math.floor(+score);
   if (game === 'memory') return score >= 8 && score <= 200 ? Math.max(10, Math.min(25, 25 - (score - 8))) : 0; // score = moves (8 = perfect)
   if (game === 'pop') return score >= 0 && score <= MINI.pop.maxScore ? (score < 5 ? 5 : Math.min(40, 10 + Math.floor((score - 5) / 3))) : 0; // hearts + gold - bombs - misses, min 0; lucky cap 40
   return 0; }
-const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
+const api = { H4, WEAR, h4Color, validWear, CUSTOM, validCustom, setLook, cleanName, LAYERS, slotOfType, wornOf, wornCount, MINI, miniCoins, POP, popKind, popLife, popSpawn, popTap, NCHAR, MIN, newPlayer, newPet, update, act, SHOP, CFG, POWER, publicPet, sanitizeSnap, snapOf, clamp, HAIRS, OUTFITS, ACCS, BOTTOMS, ITEM_FX, CONSUMABLES, GACHA, RARITY_KO, gacha, gachaTen, LOTTERY, scratchOpen, scratchClaim, CODES, normCode, redeem, TRAITS, COIN_CAP, maxOf, coinCap, raidHpOf, raidAtkOf, addCoins, priceOf, migrate, ownKey };
 // v2.x raid bosses: the boss is random each raid. Per-boss clears live in the save (player.raid.clr = { bossId: 1 쉬움 | 2 보통 | 3 어려움 }); the client mirrors it in its snapshot (rclr) so the server can pay each boss's first-clear bonus once.
 const RAID_BOSSES = ['mongu', 'budeul', 'cookie', 'meche', 'dogi'];
 const RAID_RANK = { easy: 1, normal: 2, hard: 3 };

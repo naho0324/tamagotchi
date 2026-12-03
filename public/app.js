@@ -395,8 +395,10 @@ const wOn = (slot, k) => (G.WEAR[slot] ? (S.wear || {})[slot] || 'none' : S[slot
 function openWardrobe() { wTry = null; renderWardrobe(); $('#wardrobe-modal').classList.remove('hidden'); }
 function renderWardrobe() { // 꾸미기 shop: owned -> tap to wear, not owned -> tap to try on, then 구매하기 buys (auto-wears)
   const tabs = $('#w-tabs'); tabs.innerHTML = '';
-  for (const [t, ko] of [['char', '캐릭터'], ['acc', '머리'], ['eyes', '눈'], ['neck', '목'], ['back', '등'], ['face', '볼'], ['hand', '손'], ['gacha', '뽑기 🎰']]) { const b = document.createElement('button'); b.className = 'small' + (t === wTab ? ' sel' : ''); b.textContent = ko; b.dataset.tab = t; b.onclick = () => { wTab = t; wTry = null; renderWardrobe(); }; tabs.appendChild(b); }
-  renderTry();
+  const worn = G.wornOf(S);
+  for (const [t, ko] of [['char', '캐릭터'], ['acc', '머리'], ['eyes', '눈'], ['neck', '목'], ['back', '등'], ['face', '볼'], ['hand', '손'], ['gacha', '뽑기 🎰']]) { const b = document.createElement('button'); const has = WSLOT.includes(t) && worn[G.slotOfType(t)] !== 'none';
+    b.className = 'small' + (t === wTab ? ' sel' : '') + (has ? ' has' : ''); b.textContent = ko + (has ? ' ●' : ''); b.dataset.tab = t; b.onclick = () => { wTab = t; wTry = null; renderWardrobe(); }; tabs.appendChild(b); }
+  renderWorn(worn); renderTry();
   const list = $('#w-list'); list.innerHTML = ''; list.classList.toggle('gacha', wTab === 'gacha');
   if (wTab === 'char') { const d = document.createElement('div'); d.className = 'char-box'; const tr = G.TRAITS[S.pet.char];
     d.innerHTML = `<p><b>${esc(S.pet.name || '(이름 없음)')}</b> · 찹쌀반달 · ${G.H4.colorsKo[G.h4Color(S.pet)]} · 성격 ${tr.name}</p>`;
@@ -405,13 +407,20 @@ function renderWardrobe() { // 꾸미기 shop: owned -> tap to wear, not owned -
   if (wTab === 'gacha') { list.appendChild(gachaBox()); $('#w-note').textContent = '뽑기에서 나온 액세서리는 바로 착용해요 (어른부터 보여요)'; return; }
   for (const k of { hair: G.HAIRS, outfit: G.OUTFITS, acc: G.ACCS, ...G.WEAR }[wTab]) { const sk = wTab + '_' + k, it = G.SHOP[sk], own = G.ownKey(S, wTab, k), on = wOn(wTab, k);
     const tr = wTry && wTry.slot === wTab && wTry.k === k; const b = document.createElement('button'); b.className = 'w-item' + (on ? ' on' : '') + (own ? '' : ' locked') + (tr ? ' try' : ''); b.dataset.item = wTab + ':' + k;
-    const price = it ? G.priceOf(S, sk) : 0, tag = on ? '착용중' : own ? '입기' : it.gacha ? '🎰 뽑기 전용' : `🪙${price}${price < it.price ? ' 반값' : ''}`, xo = it && it.customOnly && !isCustom() && !WSLOT.includes(wTab);
+    const price = it ? G.priceOf(S, sk) : 0, tag = on ? (k === 'none' ? '' : '착용중 · 벗기') : own ? '입기' : it.gacha ? '🎰 뽑기 전용' : `🪙${price}${price < it.price ? ' 반값' : ''}`, xo = it && it.customOnly && !isCustom() && !WSLOT.includes(wTab);
     b.innerHTML = `${icon(wTab, k)}<small>${k === 'base' || k === 'none' ? BASE_KO[wTab] : it.name}</small><em>${tag}</em>${xo ? '<i class="x-only">기본 몸 전용</i>' : ''}`;
-    b.onclick = () => { if (own) { wTry = null; act('equip', wTab + ':' + k); } else { wTry = tr ? null : { slot: wTab, k }; renderWardrobe(); } }; // unowned: tap = 미리보기 only
+    b.onclick = () => { if (own) { wTry = null; act(WSLOT.includes(wTab) ? 'toggle' : 'equip', wTab + ':' + k); } else { wTry = tr ? null : { slot: wTab, k }; renderWardrobe(); } }; // owned: tap = wear / swap in its slot / take off if already worn; unowned: tap = 미리보기 only
     list.appendChild(b); }
   rcIcons(list);
-  $('#w-note').textContent = S.pet.stage !== 'adult' && S.pet.stage !== 'dead' ? '액세서리는 어른이 되면 보여요 (지금은 어른 모습 미리보기) · 가진 건 눌러서 착용' : S.pet.stage === 'dead' ? '' : '가진 건 눌러서 입기 · 안 가진 건 눌러서 미리 입어보기 (🎰 뽑기에서만 나와요)' + (!isCustom() && ['hair', 'outfit'].includes(wTab) ? ' · 새 헤어·상의는 기본 몸 전용이에요 (프리셋은 기본 차림으로 보여요)' : '');
+  $('#w-note').textContent = S.pet.stage !== 'adult' && S.pet.stage !== 'dead' ? '액세서리는 어른이 되면 보여요 (지금은 어른 모습 미리보기) · 가진 건 눌러서 착용' : S.pet.stage === 'dead' ? '' : '칸마다 하나씩 겹쳐 입어요 · 같은 칸은 바뀌고, 입은 걸 다시 누르면 벗어요 · 안 가진 건 눌러서 미리 입어보기 (🎰 뽑기에서만 나와요)' + (!isCustom() && ['hair', 'outfit'].includes(wTab) ? ' · 새 헤어·상의는 기본 몸 전용이에요 (프리셋은 기본 차림으로 보여요)' : '');
 }
+const SLOT_KO = { back: '등', face: '볼', neck: '목', eyes: '눈', head: '머리', hand: '손' };
+function renderWorn(worn) { // 지금 입은 조합: one chip per slot in layer order, tap a chip to jump to its tab; 모두 벗기 clears everything
+  const box = $('#w-worn'); if (!box) return; box.innerHTML = '';
+  for (const sl of G.LAYERS) { const k = worn[sl], it = k !== 'none' && G.SHOP[(sl === 'head' ? 'acc' : sl) + '_' + k]; const c = document.createElement('button'); c.type = 'button'; c.className = 'w-chip' + (it ? ' on' : ''); c.dataset.slot = sl;
+    c.textContent = SLOT_KO[sl] + ' ' + (it ? it.name : '-'); c.onclick = () => { wTab = sl === 'head' ? 'acc' : sl; wTry = null; renderWardrobe(); }; box.appendChild(c); }
+  const n = G.wornCount(S), u = $('#w-undress'); u.disabled = !n; u.textContent = n ? `👕 모두 벗기 (${n})` : '👕 모두 벗기'; }
+$('#w-undress').onclick = () => { wTry = null; act('undress'); };
 function drawWardrobe(t) { const c = wctx; c.fillStyle = '#fff5f8'; c.fillRect(0, 0, wcv.width, wcv.height); c.fillStyle = '#fbe3ea'; c.fillRect(0, wcv.height - 26, wcv.width, 26);
   const stage = window.H4R ? 'adult' : ['child', 'adult'].includes(S.pet.stage) ? S.pet.stage : 'child'; // H4: always preview the adult (items show from ADULT)
   drawPet(c, wcv.width / 2, wcv.height - 14, window.H4R ? 126 : stage === 'adult' ? 200 : 150, { ...S.pet, stage, sick: false, sleeping: false, ...wLook() }, t, { still: true }); }
