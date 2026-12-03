@@ -88,6 +88,40 @@ G.act(c, 'toggle', 'acc:headphones', now); const sn2 = G.snapOf(c), pub = G.publ
 for (const o of [sn2, pub, G.sanitizeSnap(JSON.parse(JSON.stringify(sn2)), 'c')]) { assert.strictEqual(o.acc, 'headphones'); assert.deepStrictEqual(o.wear, c.wear); }
 const ssn = G.sanitizeSnap({ ...sn2, acc: 'tiara', wear: { ...sn2.wear, back: 'jetpack', neck: 'scarf' } }, 'c'); assert.strictEqual(ssn.acc, 'none'); assert.strictEqual(ssn.wear.back, 'none'); assert.strictEqual(ssn.wear.neck, 'scarf');
 
+
+// ---------- animal ears: bearears / foxears / puppyears ----------
+const EARS = ['bearears', 'foxears', 'puppyears'];
+for (const k of EARS) {
+  const sk = 'acc_' + k, it = G.SHOP[sk];
+  assert.ok(it, sk + ' in SHOP'); assert.strictEqual(it.key, k); assert.strictEqual(it.price, 0);
+  assert.ok(G.ACCS.includes(k), k + ' in ACCS'); assert.ok(H4D.slots.head.includes(k), k + ' in h4data');
+  assert.ok(H4D.stages.adult.anims.idle.items[k], k + ' has idle diffs');
+  assert.ok(H4D.stages.adult.anims.sleep.items[k], k + ' has sleep/bed diffs');
+}
+assert.strictEqual(G.SHOP.acc_bearears.name, '곰귀'); assert.strictEqual(G.SHOP.acc_foxears.name, '여우귀'); assert.strictEqual(G.SHOP.acc_puppyears.name, '강아지귀');
+assert.strictEqual(G.SHOP.acc_bearears.gacha, 'rare'); assert.strictEqual(G.SHOP.acc_puppyears.gacha, 'rare'); assert.strictEqual(G.SHOP.acc_foxears.gacha, 'legend');
+assert.ok(G.GACHA.rare.includes('acc_bearears') && G.GACHA.rare.includes('acc_puppyears'));
+assert.ok(G.GACHA.legend.includes('acc_foxears'));
+assert.ok(!G.GACHA.legend.includes('acc_bearears') && !G.GACHA.rare.includes('acc_foxears'));
+// existing first-legend / early-rare picks stay the same (new items were appended)
+assert.strictEqual(G.GACHA.legend[0], 'acc_catears');
+// pull + auto-wear + ownership
+const earPl = G.newPlayer('e', 'e', now, 3); earPl.coins = 500;
+const bi = G.GACHA.rare.indexOf('acc_bearears');
+const br = G.gacha(earPl, seq([0.1, (bi + 0.5) / G.GACHA.rare.length]));
+assert.strictEqual(br.item, 'acc_bearears'); assert.ok(br.isNew); assert.strictEqual(earPl.acc, 'bearears'); assert.ok(earPl.owned.includes('acc_bearears'));
+assert.strictEqual(typeof G.act(G.newPlayer('z', 'z', now, 3), 'equip', 'acc:bearears', now), 'string', 'unowned bear cannot be equipped');
+G.act(earPl, 'toggle', 'acc:bearears', now); assert.strictEqual(earPl.acc, 'none');
+earPl.owned.push('acc_foxears', 'acc_puppyears');
+G.act(earPl, 'toggle', 'acc:foxears', now); assert.strictEqual(earPl.acc, 'foxears');
+G.act(earPl, 'toggle', 'acc:puppyears', now); assert.strictEqual(earPl.acc, 'puppyears'); assert.ok(/바꿨어요/.test(G.act(earPl, 'toggle', 'acc:bearears', now).msg));
+assert.strictEqual(earPl.acc, 'bearears');
+// save/load keeps a new ear; unknown ear ids fall back
+const earSave = JSON.parse(JSON.stringify(earPl)); G.migrate(earSave); assert.strictEqual(earSave.acc, 'bearears');
+const junkEar = JSON.parse(JSON.stringify(earPl)); junkEar.acc = 'dragonears'; G.migrate(junkEar); assert.strictEqual(junkEar.acc, 'none');
+const oldSave = { id: 'o', nickname: 'o', coins: 1, inventory: { snack: 0 }, owned: ['acc_bunny'], acc: 'bunny', pet: G.newPet(now, 2), wins: 0 };
+G.migrate(oldSave); assert.strictEqual(oldSave.acc, 'bunny', 'old ear saves still load');
+
 // ---------- server sync: other players see the full combo, and every change ----------
 const { mk, wait, once, create, join } = require('./lib');
 (async () => {
